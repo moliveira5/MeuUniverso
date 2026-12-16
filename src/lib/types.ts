@@ -1,0 +1,87 @@
+import type { JSONContent } from '@tiptap/react'
+import type { MindElixirData } from 'mind-elixir'
+
+export type ToolId = 'plano' | 'cadernos' | 'mapas' | 'links' | 'documentos'
+
+export interface ToolSetting {
+  id: ToolId
+  visible: boolean
+}
+
+export interface Menu {
+  id: string
+  name: string
+  description: string
+  icon: string
+  color: string
+  position: number
+  tools: ToolSetting[]
+}
+
+export type MenuDraft = Omit<Menu, 'id' | 'position'>
+
+/** Tudo o que pertence a um estudo. */
+export interface StudyItem {
+  id: string
+  menu_id: string
+  created_at: string
+}
+
+export interface LinkItem extends StudyItem {
+  url: string
+  title: string
+  note: string
+}
+
+export interface MindMap extends StudyItem {
+  /** Igual ao tópico central do mapa. */
+  title: string
+  data: MindElixirData
+  updated_at: string
+}
+
+export interface Goal extends StudyItem {
+  title: string
+  /** O que se conta: tópicos, capítulos, aulas… */
+  unit: string
+  target: number
+  done: number
+  /** AAAA-MM-DD */
+  due: string | null
+}
+
+export interface Notebook extends StudyItem {
+  title: string
+}
+
+export interface NotePage {
+  id: string
+  notebook_id: string
+  /** Vazio enquanto a pessoa não escreve um título. */
+  title: string
+  position: number
+  /** Ausente nas listas: só vem ao abrir a página. */
+  content?: JSONContent
+  created_at: string
+  updated_at: string
+}
+
+/** Horário de estudo no calendário. */
+export interface StudySession {
+  id: string
+  /** Vazio = horário geral, sem estudo. */
+  menu_id: string | null
+  notebook_id: string | null
+  /** Une os horários criados pela mesma repetição semanal. */
+  series_id: string | null
+  /** Vazio = aparece com o nome do estudo. */
+  title: string
+  note: string
+  /** AAAA-MM-DD */
+  day: string
+  /** HH:MM */
+  starts: string
+  ends: string
+  done: boolean
+  created_at: string
+}
