@@ -63,6 +63,18 @@ Teste com `npm run dev` antes de publicar.
 
 6. Acompanhe na aba **Actions**. O app ficará em `https://SEU-USUARIO.github.io/MeuUniverso/`.
 
+## Arquivos no Google Drive
+
+Os arquivos de cada estudo ficam no Google Drive de quem os enviou, numa pasta chamada MeuUniverso. O app só enxerga o que ele mesmo enviou (acesso `drive.file`). No banco ficam só o nome, o tamanho e o endereço do arquivo.
+
+1. Rode `supabase/migrations/0006_arquivos.sql` no SQL Editor (já está incluído em `supabase/tudo.sql`).
+2. No Google Cloud, em **APIs e serviços > Biblioteca**, ative a **Google Drive API** do mesmo projeto do login.
+3. Em **Google Auth Platform > Acesso a dados**, adicione o escopo `https://www.googleapis.com/auth/drive.file`.
+4. O ID do cliente OAuth (público) está em `GOOGLE_CLIENT_ID`, no arquivo `src/config.ts`. As **origens JavaScript autorizadas** do cliente precisam incluir o endereço do app (as mesmas do login).
+5. Enquanto o app estiver em modo "Testando", cada pessoa precisa estar na lista de usuários de teste do Google.
+
+Na primeira vez, a aba **Arquivos** pede para **Conectar ao Google Drive**. A permissão vale por 1 hora e é renovada com um novo clique quando expira. Remover um arquivo no app o envia para a lixeira do Drive.
+
 ## 5. Instalar no celular
 
 - **Android (Chrome):** menu > **Instalar app** ou **Adicionar à tela inicial**.

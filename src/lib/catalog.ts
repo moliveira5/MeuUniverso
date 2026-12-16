@@ -11,8 +11,6 @@ export interface Tool {
   label: string
   icon: LucideIcon
   summary: string
-  /** Presente só enquanto a ferramenta não foi construída. */
-  stage?: string
 }
 
 export const TOOLS: Tool[] = [
@@ -20,7 +18,7 @@ export const TOOLS: Tool[] = [
   { id: 'cadernos', label: 'Cadernos', icon: NotebookPen, summary: 'Anotações organizadas em páginas' },
   { id: 'mapas', label: 'Mapas mentais', icon: Network, summary: 'Ideias conectadas visualmente' },
   { id: 'links', label: 'Links', icon: Link2, summary: 'Sites, vídeos e artigos salvos' },
-  { id: 'documentos', label: 'Arquivos', icon: FileText, summary: 'PDFs e arquivos anexados', stage: 'etapa 2' },
+  { id: 'documentos', label: 'Arquivos', icon: FileText, summary: 'Documentos guardados no seu Google Drive' },
 ]
 
 export const toolById = (id: string | undefined) => TOOLS.find((t) => t.id === id)

@@ -22,6 +22,6 @@ Siga [docs/CONFIGURACAO.md](docs/CONFIGURACAO.md).
 ## Etapas
 
 - [x] 1. Login, estudos personalizáveis, navegação e publicação
-- [ ] 2. Links e cadernos (prontos), arquivos (Google Drive)
+- [x] 2. Links, cadernos e arquivos no Google Drive
 - [ ] 3. Metas e calendário (prontos), cronômetro
 - [ ] 4. Mapas mentais (pronto), busca geral e exportação

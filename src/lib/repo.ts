@@ -1,6 +1,6 @@
 import { normalizeTools } from './catalog'
 import { supabase } from './supabase'
-import type { Goal, LinkItem, Menu, MindMap, Notebook, NotePage, StudySession } from './types'
+import type { FileItem, Goal, LinkItem, Menu, MindMap, Notebook, NotePage, StudySession } from './types'
 
 /** Toda leitura e gravação passa por aqui: Supabase ou, na demonstração, este navegador. */
 export interface Repo<T> {
@@ -107,6 +107,11 @@ export const menusRepo = createRepo<Menu>({
 export const linksRepo = createRepo<LinkItem>({
   table: 'links',
   columns: 'id, menu_id, url, title, note, created_at',
+})
+
+export const filesRepo = createRepo<FileItem>({
+  table: 'drive_files',
+  columns: 'id, menu_id, drive_id, name, mime, size, link, created_at',
 })
 
 export const mapsRepo = createRepo<MindMap>({

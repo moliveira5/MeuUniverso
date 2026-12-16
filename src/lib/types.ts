@@ -33,6 +33,15 @@ export interface LinkItem extends StudyItem {
   note: string
 }
 
+/** Arquivo guardado no Google Drive de quem o enviou. */
+export interface FileItem extends StudyItem {
+  drive_id: string
+  name: string
+  mime: string
+  size: number
+  link: string
+}
+
 export interface MindMap extends StudyItem {
   /** Igual ao tópico central do mapa. */
   title: string

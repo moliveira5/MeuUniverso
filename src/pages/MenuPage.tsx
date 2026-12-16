@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
 import { ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { useActions } from '../components/Layout'
+import { StudyFiles } from '../components/StudyFiles'
 import { StudyGoals } from '../components/StudyGoals'
 import { StudyLinks } from '../components/StudyLinks'
 import { StudyMaps } from '../components/StudyMaps'
@@ -11,7 +12,7 @@ import { Sphere } from '../components/Sphere'
 import { colorOf, iconOf, toolById } from '../lib/catalog'
 import type { ToolId } from '../lib/types'
 import { useMenus } from '../state/menus'
-import { useGoals, useLinks, useMaps, useNotebooks } from '../state/studyData'
+import { useFiles, useGoals, useLinks, useMaps, useNotebooks } from '../state/studyData'
 
 export function MenuPage() {
   const { menuId, toolId } = useParams()
@@ -19,6 +20,7 @@ export function MenuPage() {
   const { editMenu } = useActions()
   const { items: goals } = useGoals()
   const { items: links } = useLinks()
+  const { items: files } = useFiles()
   const { items: maps } = useMaps()
   const { items: notebooks } = useNotebooks()
   const tabs = useRef<HTMLElement>(null)
@@ -40,7 +42,7 @@ export function MenuPage() {
       return list.length && `${done} de ${list.length} ${list.length === 1 ? 'meta concluída' : 'metas concluídas'}`
     }
     const [word, list] =
-      id === 'links' ? ['link', links] : id === 'mapas' ? ['mapa', maps] : id === 'cadernos' ? ['caderno', notebooks] : ['', []]
+      id === 'links' ? ['link', links] : id === 'documentos' ? ['arquivo', files] : id === 'mapas' ? ['mapa', maps] : id === 'cadernos' ? ['caderno', notebooks] : ['', []]
     const count = list.filter(mine).length
     return count && `${count} ${count === 1 ? word : `${word}s`}`
   }
@@ -74,6 +76,8 @@ export function MenuPage() {
 
       {current?.id === 'links' ? (
         <StudyLinks menuId={menu.id} />
+      ) : current?.id === 'documentos' ? (
+        <StudyFiles menuId={menu.id} />
       ) : current?.id === 'mapas' ? (
         <StudyMaps menuId={menu.id} />
       ) : current?.id === 'cadernos' ? (
@@ -83,14 +87,6 @@ export function MenuPage() {
           <StudySchedule menuId={menu.id} />
           <StudyGoals menuId={menu.id} />
         </>
-      ) : current ? (
-        <section className="vazio">
-          <current.icon size={40} strokeWidth={1.5} aria-hidden="true" />
-          <h2>{current.label}</h2>
-          <p>
-            {current.summary}. Esta ferramenta chega na {current.stage} do projeto.
-          </p>
-        </section>
       ) : (
         <>
           {menu.description && <p className="objetivo">{menu.description}</p>}
