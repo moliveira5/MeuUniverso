@@ -34,7 +34,7 @@ export interface Hit {
 }
 
 /** Sem acento e sem diferença entre maiúsculas e minúsculas. */
-export const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const plain = (text: string | null | undefined) => (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 export interface Source {
   menus: Menu[]
