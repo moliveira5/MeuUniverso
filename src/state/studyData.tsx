@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { filesRepo, goalsRepo, linksRepo, mapsRepo, notebooksRepo, pagesRepo, sessionsRepo } from '../lib/repo'
-import type { FileItem, Goal, LinkItem, MindMap, Notebook, NotePage, StudySession } from '../lib/types'
+import { filesRepo, goalsRepo, linksRepo, logsRepo, mapsRepo, notebooksRepo, pagesRepo, sessionsRepo } from '../lib/repo'
+import type { FileItem, Goal, LinkItem, StudyLog, MindMap, Notebook, NotePage, StudySession } from '../lib/types'
 import { createCollection } from './collection'
 
 const isDone = (goal: Goal) => Number(goal.done >= goal.target)
@@ -9,6 +9,7 @@ const [LinksProvider, useLinks] = createCollection<LinkItem>(
   linksRepo,
   (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
 )
+const [LogsProvider, useLogs] = createCollection<StudyLog>(logsRepo, (a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))
 const [FilesProvider, useFiles] = createCollection<FileItem>(
   filesRepo,
   (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
@@ -37,12 +38,13 @@ const [SessionsProvider, useSessions] = createCollection<StudySession>(
   (a, b) => a.day.localeCompare(b.day) || a.starts.localeCompare(b.starts) || a.ends.localeCompare(b.ends),
 )
 
-export { useFiles, useGoals, useLinks, useMaps, useNotebooks, usePages, useSessions }
+export { useFiles, useGoals, useLinks, useLogs, useMaps, useNotebooks, usePages, useSessions }
 
 export function StudyDataProvider({ children }: { children: ReactNode }) {
   return (
     <LinksProvider>
       <FilesProvider>
+      <LogsProvider>
       <MapsProvider>
         <GoalsProvider>
           <NotebooksProvider>
@@ -52,6 +54,7 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
           </NotebooksProvider>
         </GoalsProvider>
       </MapsProvider>
+      </LogsProvider>
       </FilesProvider>
     </LinksProvider>
   )

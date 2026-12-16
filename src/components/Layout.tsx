@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useOutletContext } from 'react-router-dom'
-import { CalendarDays, FileText, GraduationCap, House, Link2, Network, Plus, Settings } from 'lucide-react'
+import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { CalendarDays, FileText, GraduationCap, House, Link2, Network, Plus, Search, Settings, Timer } from 'lucide-react'
 import type { Menu } from '../lib/types'
 import { useAuth } from '../state/auth'
 import { useMenus } from '../state/menus'
 import { MenuEditor } from './MenuEditor'
 import { Planet } from './Planet'
+import { TimerPill } from './TimerPill'
 import { ThemeToggle } from './ThemeToggle'
 
 interface Actions {
@@ -28,7 +29,20 @@ export function Layout() {
   // undefined = fechado, null = novo estudo
   const [editing, setEditing] = useState<Menu | null | undefined>(undefined)
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const main = useRef<HTMLElement>(null)
+
+  // Ctrl+K (ou Cmd+K) abre a busca de qualquer lugar.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        navigate('/busca')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navigate])
 
   useEffect(() => {
     main.current?.scrollTo(0, 0)
@@ -50,6 +64,14 @@ export function Layout() {
         <NavLink to="/calendario" title="Calendário">
           <CalendarDays size={20} />
           <span>Calendário</span>
+        </NavLink>
+        <NavLink to="/busca" title="Buscar (Ctrl+K)">
+          <Search size={20} />
+          <span>Buscar</span>
+        </NavLink>
+        <NavLink to="/cronometro" title="Cronômetro">
+          <Timer size={20} />
+          <span>Cronômetro</span>
         </NavLink>
         <div className="lateral-titulo">
           <NavLink to="/estudos" title="Meus Estudos">
@@ -87,12 +109,20 @@ export function Layout() {
           <span>MeuUniverso</span>
         </NavLink>
         <span>
+          <TimerPill compact />
+          <NavLink to="/busca" className="botao-icone" aria-label="Buscar" title="Buscar">
+            <Search size={20} />
+          </NavLink>
           <ThemeToggle compact />
           <NavLink to="/ajustes" className="botao-icone" aria-label="Ajustes" title="Ajustes">
             <Settings size={20} />
           </NavLink>
         </span>
       </header>
+
+      <div className="pilula-fixa">
+        <TimerPill />
+      </div>
 
       <main ref={main}>
         {demo && (

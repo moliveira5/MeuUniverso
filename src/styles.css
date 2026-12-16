@@ -579,3 +579,36 @@ fieldset > .dica { margin-bottom: 12px; }
 @media (max-width: 640px) {
   .arquivos a, .arquivo-demo { padding-left: 16px; gap: 12px; }
 }
+
+/* Busca geral */
+.grupo h2 small { margin-left: 8px; color: var(--suave); font-family: var(--corpo, inherit); font-size: 0.9375rem; font-weight: 500; }
+.resultados a { display: block; }
+.resultados mark { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--realce) 28%, transparent); color: inherit; }
+.resultados p { margin-top: 4px; }
+.resultados small { display: block; margin-top: 4px; }
+
+/* Cronômetro */
+.cronometro { display: grid; justify-items: center; gap: 20px; padding: 36px 20px; margin-bottom: 32px; border: 1px solid var(--linha); border-radius: 24px; background: var(--superficie); box-shadow: var(--sombra), inset 0 1px 0 var(--brilho); text-align: center; }
+.cronometro-estudo { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--suave); font-weight: 600; }
+.cronometro-tempo { font-family: var(--titulo); font-size: clamp(3.25rem, 14vw, 5.5rem); font-weight: 500; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+.cronometro .campo { min-width: min(100%, 280px); text-align: left; }
+.cronometro-salvar { display: grid; justify-items: center; gap: 12px; }
+.cronometro-salvar .campo { min-width: 200px; }
+.semana-tempo, .registros { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 14px; }
+.semana-tempo li { display: grid; gap: 6px; }
+.semana-nome { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.semana-valores { color: var(--suave); font-size: 0.9375rem; }
+.registros li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.registros li:first-child { border-top: 0; }
+.registros small { display: block; color: var(--suave); }
+.pilula-tempo { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--linha); border-radius: 999px; background: var(--superficie); box-shadow: var(--sombra); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 0.9375rem; }
+.pilula-tempo .ponto { width: 9px; height: 9px; border-radius: 50%; background: var(--suave); }
+.pilula-tempo.ligada .ponto { background: var(--erro, #e28b78); animation: pulsa 1.6s ease-in-out infinite; }
+.pilula-nome { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--suave); font-weight: 500; }
+.pilula-fixa { position: fixed; z-index: 30; top: 14px; right: 20px; }
+.pilula-fixa:empty { display: none; }
+@keyframes pulsa { 50% { opacity: 0.35; } }
+@media (max-width: 767px) { .pilula-fixa { display: none; } .superior .pilula-tempo { min-height: 32px; padding: 0 10px; margin-right: 4px; align-self: center; } }
+@media (prefers-reduced-motion: reduce) { .pilula-tempo.ligada .ponto { animation: none; } }
+
+.superior .pilula-tempo { margin-left: 8px; }

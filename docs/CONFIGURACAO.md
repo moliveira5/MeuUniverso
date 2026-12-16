@@ -8,7 +8,7 @@ Nos endereços abaixo, troque `SEU-USUARIO` pelo seu usuário do GitHub, em min�
 ## 1. Supabase: banco de dados
 
 1. Entre em <https://supabase.com> e crie um projeto no plano **Free**, na região São Paulo. Guarde a senha do banco em um gerenciador de senhas. O app não usa essa senha.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/tudo.sql` e execute. Ele reúne os arquivos de `supabase/migrations` e pode ser executado mais de uma vez.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/tudo.sql` (inclui a tabela do cronômetro, `0007_cronometro.sql`) e execute. Ele reúne os arquivos de `supabase/migrations` e pode ser executado mais de uma vez.
 3. Ainda no SQL Editor, autorize o seu Gmail, em minúsculas. Não salve este comando no repositório:
 
    ```sql

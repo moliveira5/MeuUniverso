@@ -75,6 +75,14 @@ export interface NotePage {
   updated_at: string
 }
 
+/** Tempo estudado, medido pelo cronômetro. */
+export interface StudyLog extends StudyItem {
+  /** AAAA-MM-DD do início */
+  day: string
+  seconds: number
+  started_at: string
+}
+
 /** Horário de estudo no calendário. */
 export interface StudySession {
   id: string

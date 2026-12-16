@@ -23,5 +23,5 @@ Siga [docs/CONFIGURACAO.md](docs/CONFIGURACAO.md).
 
 - [x] 1. Login, estudos personalizáveis, navegação e publicação
 - [x] 2. Links, cadernos e arquivos no Google Drive
-- [ ] 3. Metas e calendário (prontos), cronômetro
-- [ ] 4. Mapas mentais (pronto), busca geral e exportação
+- [x] 3. Metas, calendário e cronômetro
+- [x] 4. Mapas mentais, busca geral e exportação

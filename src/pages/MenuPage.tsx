@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
-import { ChevronRight, SlidersHorizontal } from 'lucide-react'
+import { ChevronRight, SlidersHorizontal, Timer } from 'lucide-react'
 import { useActions } from '../components/Layout'
 import { StudyFiles } from '../components/StudyFiles'
 import { StudyGoals } from '../components/StudyGoals'
@@ -58,6 +58,9 @@ export function MenuPage() {
         <Sphere color={menu.color} />
         <Icon className="cartao-icone" size={28} strokeWidth={1.6} aria-hidden="true" />
         <h1>{menu.name}</h1>
+        <Link to={`/cronometro?estudo=${menu.id}`} className="botao" aria-label={`Cronometrar ${menu.name}`}>
+          <Timer size={18} /> <span>Cronômetro</span>
+        </Link>
         <button type="button" className="botao" onClick={() => editMenu(menu)} aria-label={`Personalizar ${menu.name}`}>
           <SlidersHorizontal size={18} /> <span>Personalizar</span>
         </button>
