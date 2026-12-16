@@ -612,3 +612,9 @@ fieldset > .dica { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .pilula-tempo.ligada .ponto { animation: none; } }
 
 .superior .pilula-tempo { margin-left: 8px; }
+
+/* Convites */
+.convite-form { display: grid; gap: 12px; width: 100%; max-width: 520px; }
+.convite-form .botao { justify-self: start; }
+.registros.convites { max-width: 520px; }
+.registros.convites strong { overflow-wrap: anywhere; }

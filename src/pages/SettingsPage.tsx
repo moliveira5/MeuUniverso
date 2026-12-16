@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { backupJson, backupMarkdown, backupName, download, readAll } from '../lib/backup'
+import { InvitesPanel } from '../components/InvitesPanel'
 import { useAuth } from '../state/auth'
 import { setPreference, useTheme, type Preference } from '../state/theme'
 
@@ -74,6 +75,8 @@ export function SettingsPage() {
           </p>
         )}
       </section>
+
+      <InvitesPanel />
 
       <section className="bloco">
         <h2>Conta</h2>

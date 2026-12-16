@@ -8,12 +8,14 @@ Nos endereços abaixo, troque `SEU-USUARIO` pelo seu usuário do GitHub, em min�
 ## 1. Supabase: banco de dados
 
 1. Entre em <https://supabase.com> e crie um projeto no plano **Free**, na região São Paulo. Guarde a senha do banco em um gerenciador de senhas. O app não usa essa senha.
-2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/tudo.sql` (inclui a tabela do cronômetro, `0007_cronometro.sql`) e execute. Ele reúne os arquivos de `supabase/migrations` e pode ser executado mais de uma vez.
+2. Abra **SQL Editor**, cole todo o conteúdo de `supabase/tudo.sql` (inclui o cronômetro, `0007_cronometro.sql`, e os convites, `0008_convites.sql`) e execute. Ele reúne os arquivos de `supabase/migrations` e pode ser executado mais de uma vez.
 3. Ainda no SQL Editor, autorize o seu Gmail, em minúsculas. Não salve este comando no repositório:
 
    ```sql
-   insert into public.allowed_users (email) values ('seu-email@gmail.com');
+   insert into public.allowed_users (email, is_admin) values ('seu-email@gmail.com', true);
    ```
+
+   Quem tem `is_admin = true` vê a seção **Convites** em Ajustes e autoriza outras pessoas por lá, sem mexer no banco. Cada convidado também precisa ser incluído como usuário de teste no Google, enquanto o app estiver em modo de teste.
 
 4. Em **Project Settings**, copie a **URL do projeto** (`https://xxxx.supabase.co`) e a chave **publishable** (ou `anon`).
 5. Cole os dois valores em `src/config.ts`.
