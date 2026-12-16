@@ -515,3 +515,41 @@ fieldset > .dica { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Desenho à mão livre nas páginas */
+.nota-texto .desenho { margin: 1.2em 0; border: 1px solid var(--linha); border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--texto) 3%, var(--fundo)); cursor: default; }
+.desenho-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 4px 6px; border-bottom: 1px solid var(--linha); background: var(--fundo); }
+.desenho-barra > div { flex: none; display: flex; }
+.desenho-barra > div + div { padding-left: 6px; border-left: 1px solid var(--linha); }
+.desenho-barra .desenho-fim { margin-left: auto; border-left: 0; }
+.desenho-barra button { display: grid; place-items: center; min-width: 38px; height: 40px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--suave); }
+.desenho-barra button:hover:enabled { background: color-mix(in srgb, var(--texto) 7%, transparent); color: var(--texto); }
+.desenho-barra button[aria-pressed='true'] { background: color-mix(in srgb, var(--realce) 20%, transparent); color: var(--texto); }
+.desenho-barra button:disabled { opacity: 0.4; cursor: default; }
+.desenho-barra :focus-visible { outline-offset: -2px; }
+.desenho-barra .perigo { grid-auto-flow: column; gap: 6px; padding-inline: 10px; background: color-mix(in srgb, #e0705a 22%, transparent); color: var(--texto); font-size: 0.875rem; font-weight: 600; }
+.desenho-cor i { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--texto) 30%, transparent); }
+.desenho-cor[aria-pressed='true'] i { box-shadow: 0 0 0 2px var(--fundo), 0 0 0 4px var(--realce); }
+.desenho-ponto { border-radius: 50%; background: currentColor; }
+.desenho-tela { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; background-image: radial-gradient(color-mix(in srgb, var(--texto) 18%, transparent) 1px, transparent 1.5px); background-size: 28px 28px; }
+.desenho-tela.apagando { cursor: cell; }
+@media (max-width: 640px) { .desenho-barra button { min-width: 42px; height: 44px; } }
+
+/* Desenho à mão livre sobre o mapa */
+.mapa-caixa { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+.mapa-barra { z-index: 3; }
+.mapa-barra button[aria-pressed='true'] { background: color-mix(in srgb, var(--realce) 20%, transparent); }
+.tinta-mapa { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.tinta-mapa.ativa { pointer-events: auto; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tinta-mapa.ativa.apagando { cursor: cell; }
+.tinta-barra { position: absolute; top: 12px; left: 50%; translate: -50% 0; z-index: 3; width: max-content; max-width: calc(100% - 24px); border: 1px solid var(--linha); border-radius: 18px; background: var(--superficie); box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.45); }
+.tinta-barra .desenho-fim { margin-left: 0; padding-left: 6px; border-left: 1px solid var(--linha); }
+.tinta-barra .tinta-concluir { grid-auto-flow: column; gap: 6px; padding-inline: 10px; background: var(--acao); color: var(--acao-texto); font-size: 0.875rem; font-weight: 600; }
+.tinta-barra .tinta-concluir:hover:enabled { background: var(--acao-alta); color: var(--acao-texto); }
+@media (max-width: 640px) {
+  .tinta-barra { top: 0; left: 0; right: 0; translate: none; width: auto; max-width: none; border-width: 0 0 1px; border-radius: 0; box-shadow: none; gap: 0 2px; }
+  .tinta-barra button { min-width: 34px; height: 38px; }
+  .tinta-barra .desenho-barra > div + div, .tinta-barra > div + div { padding-left: 2px; }
+  .tinta-barra .tinta-concluir span { display: none; }
+  .tinta-barra .tinta-concluir { padding-inline: 0; min-width: 38px; }
+}

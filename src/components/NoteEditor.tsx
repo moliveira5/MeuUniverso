@@ -5,9 +5,10 @@ import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
 import Highlight from '@tiptap/extension-highlight'
 import {
-  Bold, Code, Highlighter, Italic, Link2, List, ListChecks, ListOrdered, Redo2, Strikethrough, TextQuote, Underline, Undo2,
+  Bold, Code, Highlighter, Italic, Link2, List, ListChecks, ListOrdered, PenLine, Redo2, Strikethrough, TextQuote, Underline, Undo2,
 } from 'lucide-react'
 import { NoteLink } from './NoteLink'
+import { DesenhoNode } from './Desenho'
 
 export interface Note {
   title: string
@@ -30,6 +31,7 @@ const EXTENSIONS = [
     a11y: { checkboxLabel: (node) => `Concluir: ${node.textContent || 'tarefa vazia'}` },
   }),
   Highlight,
+  DesenhoNode,
   Placeholder.configure({ placeholder: 'Comece a escrever…' }),
 ]
 
@@ -124,6 +126,7 @@ function Toolbar({ editor }: { editor: Editor }) {
       { label: 'Link', icon: Link2, active: on.link, run: () => setLinking(true) },
       { label: 'Citação', icon: TextQuote, active: on.quote, run: () => chain().toggleBlockquote().run() },
       { label: 'Código', icon: Code, active: on.code, run: () => chain().toggleCodeBlock().run() },
+      { label: 'Desenho à mão livre', icon: PenLine, run: () => chain().insertContent([{ type: 'desenho' }, { type: 'paragraph' }]).run() },
     ],
     [
       { label: 'Desfazer', icon: Undo2, off: !on.undo, run: () => chain().undo().run() },

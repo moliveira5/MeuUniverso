@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import MindElixir, { type MindElixirData, type Theme } from 'mind-elixir'
 import 'mind-elixir/style.css'
-import { CornerDownRight, ListPlus, Maximize, Pencil, Redo2, Trash2, Undo2 } from 'lucide-react'
+import { CornerDownRight, ListPlus, Maximize, Pencil, PenLine, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { COLORS } from '../lib/catalog'
+import { limpar, type MapaDados, type Traco } from '../lib/traco'
+import { TintaMapa } from './TintaMapa'
 
 interface Props {
-  initial: MindElixirData
+  initial: MapaDados
   onChange(data: MindElixirData): void
 }
 
@@ -69,6 +71,9 @@ export function MapCanvas({ initial, onChange }: Props) {
   report.current = onChange
   const check = useRef(() => {})
   const [selected, setSelected] = useState<'root' | 'topic' | null>(null)
+  const [drawing, setDrawing] = useState(false)
+  // Anotações à mão livre: ficam junto dos dados do mapa, mas o editor do mapa não as conhece.
+  const ink = useRef<Traco[]>(limpar(initial.desenho))
 
   useEffect(() => {
     const map = new MindElixir({
@@ -84,7 +89,7 @@ export function MapCanvas({ initial, onChange }: Props) {
 
     const read = (): MindElixirData => {
       const { theme: _theme, ...data } = map.getData()
-      return data
+      return (ink.current.length ? { ...data, desenho: ink.current } : data) as MindElixirData
     }
     let last = ''
     // Compara o conteúdo: desenhar de novo ou só selecionar não conta como mudança.
@@ -176,7 +181,19 @@ export function MapCanvas({ initial, onChange }: Props) {
 
   return (
     <div className="mapa-area">
-      <div ref={box} className="mapa-tela" onKeyUp={() => check.current()} />
+      <div className="mapa-caixa">
+        <div ref={box} className="mapa-tela" onKeyUp={() => check.current()} />
+        <TintaMapa
+          mapa={() => mind.current}
+          inicial={ink.current}
+          ativo={drawing}
+          onSair={() => setDrawing(false)}
+          onChange={(tracos) => {
+            ink.current = tracos
+            check.current()
+          }}
+        />
+      </div>
       <div className="mapa-barra" role="toolbar" aria-label="Ferramentas do mapa">
         {tools.map(({ label, hint, icon: Icon, off, run }) => (
           <button key={label} type="button" title={hint} disabled={off} onClick={() => act(run)}>
@@ -184,6 +201,10 @@ export function MapCanvas({ initial, onChange }: Props) {
             {label}
           </button>
         ))}
+        <button type="button" title="Desenhar à mão livre sobre o mapa" aria-pressed={drawing} onClick={() => setDrawing((on) => !on)}>
+          <PenLine size={20} aria-hidden="true" />
+          Desenhar
+        </button>
       </div>
     </div>
   )
