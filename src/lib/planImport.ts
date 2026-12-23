@@ -306,6 +306,12 @@ const ICON_HINTS: [RegExp, string][] = [
   [/music|violao|piano/, 'musica'],
 ]
 
+/** Títulos de segundo nível que são partes de um mesmo estudo, não estudos diferentes. */
+const PART_LIKE = /^(?:fase|etapa|parte|modulo|nivel|semana|mes|unidade|capitulo|semestre|bimestre|trimestre|sprint|bloco|ciclo|trilha|estagio|periodo)\b/
+
+/** Prefixo que só diz "isto é um plano": "Plano de Estudos: Inglês" vira "Inglês". */
+const PLAN_PREFIX = /^(?:plano|planejamento|cronograma|roteiro)(?:\s+(?:de|do|da))?(?:\s+estudos?)?\s*[:\-–—]\s*/i
+
 /** Títulos que nomeiam o documento todo, não um estudo. */
 const TITLE_LIKE = /plano|planejamento|cronograma|roteiro|estudos|metas|agenda|rotina|calendario|semestre|\b20\d\d\b/
 
@@ -326,7 +332,8 @@ function goalsOf(study: Section, today: string, studyName: string) {
       ...(milestone ? section.texts.flatMap((t) => findDates(clean(t), today).map((d) => d.day)) : []),
     ]
     const title = rawTitles
-      .map((t) => titleOf(t, today))
+      // Nos títulos de cima basta o começo: "Fase 1: Nível A1 — Sobrevivência…" vira "Fase 1: Nível A1".
+      .map((t, i) => titleOf(i < rawTitles.length - 1 ? t.split(/\s+[—–]\s+| - /)[0] : t, today))
       .filter(Boolean)
       .join(' › ')
     const last = trail[trail.length - 1]
@@ -380,7 +387,10 @@ export function parsePlan(markdown: string, { today, fallbackName, studyLevel }:
     // Um título só no topo é o nome do documento ("Plano 2026") ou o único estudo ("Matemática").
     const top = root.children.find((c) => c.level === first.level)
     const isDocumentTitle = first.count === 1 && !!second && TITLE_LIKE.test(plain(clean(top?.raw ?? '')))
-    const auto = first.count >= 2 || !second || !isDocumentTitle ? first.level : second.level
+    // "Fase 1", "Módulo 2"…: são partes do mesmo estudo, que fica com o título do documento.
+    const parts = top?.children.filter((c) => c.level === second?.level) ?? []
+    const onlyParts = parts.length >= 2 && parts.filter((c) => PART_LIKE.test(plain(clean(c.raw)))).length * 2 >= parts.length
+    const auto = first.count >= 2 || !second || !isDocumentTitle || onlyParts ? first.level : second.level
     level = studyLevel !== undefined && counts.has(studyLevel) ? studyLevel : auto
   }
 
@@ -406,7 +416,8 @@ export function parsePlan(markdown: string, { today, fallbackName, studyLevel }:
   // Junta estudos de mesmo nome.
   const byName = new Map<string, { name: string; description: string; goals: Omit<PlanGoal, 'key'>[] }>()
   for (const section of sections) {
-    const name = cut(titleOf(clean(section.raw), today).replace(/^\d{1,2}[.)]\s+/, ''), 60)
+    const full = titleOf(clean(section.raw), today)
+    const name = cut((full.replace(PLAN_PREFIX, '') || full).replace(/^\d{1,2}[.)]\s+/, ''), 60)
     if (!name) continue
     const id = plain(name)
     const goals = goalsOf(section, today, name)

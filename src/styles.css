@@ -640,13 +640,15 @@ fieldset > .dica { margin-bottom: 12px; }
 .importar-nome { flex: 1; font-weight: 600; }
 .importar-aviso { margin: 0 0 0 34px; }
 .importar-metas { margin-left: 34px; gap: 8px; }
-.importar-metas li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px; }
+.importar-metas li { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "marca titulo titulo" ". conta prazo"; align-items: center; gap: 6px 10px; }
+.importar-metas input[type=checkbox] { grid-area: marca; }
+.importar-titulo { grid-area: titulo; }
+.importar-conta { grid-area: conta; }
+.importar-prazo { grid-area: prazo; }
 .importar-conta { white-space: nowrap; font-size: 0.875rem; }
 .importar-prazo { width: 150px; }
 .importar-rodape { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; max-width: 860px; padding: 14px 0; border-top: 1px solid var(--linha); background: var(--fundo); }
 @media (max-width: 640px) {
   .importar-metas { margin-left: 0; }
-  .importar-metas li { grid-template-columns: auto 1fr; }
-  .importar-metas .importar-conta, .importar-metas .importar-prazo { grid-column: 2; width: auto; justify-self: start; }
   .importar-aviso { margin-left: 0; }
 }
