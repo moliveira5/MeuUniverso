@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Pencil, Plus } from 'lucide-react'
+import { FileUp, Pencil, Plus } from 'lucide-react'
 import { useActions } from '../components/Layout'
 import { Planet } from '../components/Planet'
 import { SortableList } from '../components/SortableList'
@@ -27,9 +27,14 @@ export function StudiesPage() {
           <h1>Meus Estudos</h1>
           <p>{menus.length ? 'Arraste para mudar a ordem.' : 'Você ainda não criou nenhum estudo.'}</p>
         </div>
-        <button type="button" className="botao principal" onClick={newMenu}>
-          <Plus size={18} /> Novo estudo
-        </button>
+        <div className="acoes">
+          <Link to="/importar" className="botao">
+            <FileUp size={18} /> Importar plano
+          </Link>
+          <button type="button" className="botao principal" onClick={newMenu}>
+            <Plus size={18} /> Novo estudo
+          </button>
+        </div>
       </header>
       {error && (
         <p className="erro" role="alert">

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { ImportPlanPage } from './pages/ImportPlanPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { FilesPage } from './pages/FilesPage'
 import { Gate } from './pages/Gate'
@@ -34,6 +35,7 @@ export function App() {
             <Route index element={<Home />} />
             <Route path="calendario" element={<CalendarPage />} />
             <Route path="estudos" element={<StudiesPage />} />
+            <Route path="importar" element={<ImportPlanPage />} />
             <Route path="mapas" element={<MapsPage />} />
             <Route
               path="m/:menuId/mapas/:mapId"

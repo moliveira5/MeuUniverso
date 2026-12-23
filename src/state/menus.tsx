@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { menusRepo } from '../lib/repo'
 import type { Menu, MenuDraft } from '../lib/types'
 
@@ -18,6 +18,8 @@ export function MenusProvider({ children }: { children: ReactNode }) {
   const [menus, setMenus] = useState<Menu[]>([])
   const [status, setStatus] = useState<Menus['status']>('loading')
   const [attempt, setAttempt] = useState(0)
+  // Vários estudos criados em sequência (importação) não enxergam uns aos outros no estado: esta é a próxima posição livre.
+  const nextPosition = useRef(0)
 
   useEffect(() => {
     let active = true
@@ -38,7 +40,8 @@ export function MenusProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(() => setAttempt((n) => n + 1), [])
 
   async function create(draft: MenuDraft) {
-    const position = menus.reduce((max, m) => Math.max(max, m.position + 1), 0)
+    const position = Math.max(nextPosition.current, menus.reduce((max, m) => Math.max(max, m.position + 1), 0))
+    nextPosition.current = position + 1
     const menu: Menu = { ...draft, id: crypto.randomUUID(), position }
     await menusRepo.save([menu])
     setMenus((list) => [...list, menu])
