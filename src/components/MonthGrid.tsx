@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react'
 import { fromDay, today } from '../lib/date'
+import { moonOn } from '../lib/moon'
 import type { StudySession } from '../lib/types'
 import { useSessionInfo } from '../state/useSessionInfo'
+import { MoonMark } from './MoonIcon'
 
 const SHOWN = 3
 const NAMES = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
@@ -10,12 +12,13 @@ interface Props {
   days: string[]
   month: string
   selected: string
+  moon: boolean
   sessions: StudySession[]
   onSelect(day: string): void
 }
 
 /** Mês inteiro. Tocar em um dia mostra os horários dele logo abaixo. */
-export function MonthGrid({ days, month, selected, sessions, onSelect }: Props) {
+export function MonthGrid({ days, month, selected, sessions, moon, onSelect }: Props) {
   const info = useSessionInfo()
   return (
     <div className="mes">
@@ -35,10 +38,13 @@ export function MonthGrid({ days, month, selected, sessions, onSelect }: Props) 
             type="button"
             className={classes || undefined}
             aria-pressed={day === selected}
-            aria-label={`${label}, ${list.length === 1 ? '1 horário' : `${list.length} horários`}`}
+            aria-label={`${label}, ${list.length === 1 ? '1 horário' : `${list.length} horários`}${moon ? `, ${moonOn(day).name}` : ''}`}
             onClick={() => onSelect(day)}
           >
-            <b>{date.getDate()}</b>
+            <div className="mes-topo">
+              <b>{date.getDate()}</b>
+              {moon && <MoonMark day={day} size={15} />}
+            </div>
             {list.slice(0, SHOWN).map((session) => {
               const { name, color } = info(session)
               return (

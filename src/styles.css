@@ -652,3 +652,15 @@ fieldset > .dica { margin-bottom: 12px; }
   .importar-metas { margin-left: 0; }
   .importar-aviso { margin-left: 0; }
 }
+
+/* Lua no calendário */
+.lua { display: inline-flex; color: var(--suave); }
+.lua.fase { color: var(--realce); }
+.mes-topo { display: flex; align-items: center; justify-content: space-between; }
+.semana-dias .lua { margin-top: 1px; }
+.dia header > div { min-width: 0; }
+.lua-dia { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--suave); font-size: 0.875rem; }
+.calendario-opcoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.botao[aria-pressed='true'] { border-color: var(--realce); color: var(--realce); }
+.lua-proxima { margin: -8px 0 16px; color: var(--suave); font-size: 0.875rem; }
+.lua-proxima b { color: var(--texto); font-weight: 600; }

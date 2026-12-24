@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import { fromDay, today, toMinutes, toTime } from '../lib/date'
 import type { StudySession } from '../lib/types'
 import { useSessionInfo } from '../state/useSessionInfo'
+import { MoonMark } from './MoonIcon'
 import type { SessionDraft } from './SessionEditor'
 
 const HOUR = 52
@@ -39,11 +40,12 @@ function place(sessions: StudySession[]): Placed[] {
 interface Props {
   days: string[]
   sessions: StudySession[]
+  moon: boolean
   onOpen(draft: SessionDraft): void
 }
 
 /** Semana em grade de horas, para telas largas. */
-export function WeekGrid({ days, sessions, onOpen }: Props) {
+export function WeekGrid({ days, sessions, moon, onOpen }: Props) {
   const info = useSessionInfo()
   const first = Math.min(6, ...sessions.map((s) => Math.floor(toMinutes(s.starts) / 60)))
   const hours = Array.from({ length: 24 - first }, (_, i) => first + i)
@@ -80,6 +82,7 @@ export function WeekGrid({ days, sessions, onOpen }: Props) {
             >
               {date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}
               <b>{date.getDate()}</b>
+              {moon && <MoonMark day={day} size={14} />}
             </button>
           )
         })}

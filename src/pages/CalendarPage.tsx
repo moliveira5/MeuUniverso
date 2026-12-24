@@ -1,17 +1,20 @@
 import { useState, useSyncExternalStore } from 'react'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Moon, Plus } from 'lucide-react'
 import { CollectionStatus } from '../components/CollectionStatus'
 import { MonthGrid } from '../components/MonthGrid'
+import { MoonIcon } from '../components/MoonIcon'
 import { SessionEditor, type SessionDraft } from '../components/SessionEditor'
 import { SessionList } from '../components/SessionList'
 import { WeekGrid } from '../components/WeekGrid'
 import { addDays, duration, fromDay, today, toDay, toMinutes, weekStart } from '../lib/date'
+import { moonOn, moonPercent, nextPhase } from '../lib/moon'
 import type { StudySession } from '../lib/types'
 import { useMenus } from '../state/menus'
 import { useSessions } from '../state/studyData'
 
 type View = 'semana' | 'mes'
 const VIEW_KEY = 'mu:calendario'
+const MOON_KEY = 'mu:lua'
 
 const wide = matchMedia('(min-width: 768px)')
 const useWide = () =>
@@ -39,12 +42,24 @@ function monthDays(day: string) {
   return days
 }
 
+/** Próxima fase principal da lua, em uma linha. */
+function NextPhase() {
+  const next = nextPhase(new Date())
+  const when = next.time.toLocaleString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return (
+    <p className="lua-proxima">
+      Próxima fase: <b>{next.name}</b>, {when.replace('.', '')}
+    </p>
+  )
+}
+
 /** Calendário do universo: o planejamento de todos os estudos e cadernos em um lugar só. */
 export function CalendarPage() {
   const { menus } = useMenus()
   const collection = useSessions()
   const isWide = useWide()
   const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'mes' ? 'mes' : 'semana'))
+  const [moon, setMoon] = useState(() => localStorage.getItem(MOON_KEY) !== 'off')
   const [day, setDay] = useState(today)
   const [study, setStudy] = useState('')
   const [draft, setDraft] = useState<SessionDraft | null>(null)
@@ -52,6 +67,11 @@ export function CalendarPage() {
   function changeView(next: View) {
     setView(next)
     localStorage.setItem(VIEW_KEY, next)
+  }
+
+  function toggleMoon() {
+    setMoon(!moon)
+    localStorage.setItem(MOON_KEY, moon ? 'off' : 'on')
   }
 
   function move(direction: 1 | -1) {
@@ -81,10 +101,22 @@ export function CalendarPage() {
 
   const agenda = (date: string) => {
     const list = shown.filter((s) => s.day === date)
+    const phase = moon ? moonOn(date) : null
     return (
       <section key={date} className={date === today() ? 'dia hoje' : 'dia'}>
         <header>
-          <h3>{longDay(date)}</h3>
+          <div>
+            <h3>{longDay(date)}</h3>
+            {phase && (
+              <p className="lua-dia">
+                <MoonIcon cycle={phase.cycle} size={16} />
+                <span>
+                  {phase.name} · {moonPercent(phase.light)}
+                  {phase.time && ` · ${phase.time.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
+                </span>
+              </p>
+            )}
+          </div>
           <button
             type="button"
             className="botao-icone"
@@ -146,26 +178,32 @@ export function CalendarPage() {
         <p>
           <b>{duration(total(counted))}</b> planejadas, <b>{duration(total(counted.filter((s) => s.done)))}</b> concluídas
         </p>
-        {menus.length > 0 && (
-          <select value={study} onChange={(e) => setStudy(e.target.value)} aria-label="Mostrar">
-            <option value="">Todos os estudos</option>
-            {menus.map((menu) => (
-              <option key={menu.id} value={menu.id}>
-                {menu.name}
-              </option>
-            ))}
-            <option value="geral">Geral</option>
-          </select>
-        )}
+        <div className="calendario-opcoes">
+          <button type="button" className="botao" aria-pressed={moon} onClick={toggleMoon}>
+            <Moon size={18} /> Lua
+          </button>
+          {menus.length > 0 && (
+            <select value={study} onChange={(e) => setStudy(e.target.value)} aria-label="Mostrar">
+              <option value="">Todos os estudos</option>
+              {menus.map((menu) => (
+                <option key={menu.id} value={menu.id}>
+                  {menu.name}
+                </option>
+              ))}
+              <option value="geral">Geral</option>
+            </select>
+          )}
+        </div>
       </div>
+      {moon && <NextPhase />}
 
       {view === 'mes' ? (
         <>
-          <MonthGrid days={days} month={month} selected={day} sessions={shown} onSelect={setDay} />
+          <MonthGrid days={days} month={month} selected={day} sessions={shown} moon={moon} onSelect={setDay} />
           {agenda(day)}
         </>
       ) : isWide ? (
-        <WeekGrid days={days} sessions={shown} onOpen={open} />
+        <WeekGrid days={days} sessions={shown} moon={moon} onOpen={open} />
       ) : (
         <div className="dias-lista">{days.map(agenda)}</div>
       )}
