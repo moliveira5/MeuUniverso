@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { filesRepo, goalsRepo, linksRepo, logsRepo, mapsRepo, notebooksRepo, pagesRepo, sessionsRepo } from '../lib/repo'
-import type { FileItem, Goal, LinkItem, StudyLog, MindMap, Notebook, NotePage, StudySession } from '../lib/types'
+import { filesRepo, goalsRepo, linksRepo, logsRepo, mapsRepo, notebooksRepo, pagesRepo, newsSavedRepo, sessionsRepo } from '../lib/repo'
+import type { FileItem, Goal, LinkItem, StudyLog, MindMap, NewsSaved, Notebook, NotePage, StudySession } from '../lib/types'
 import { createCollection } from './collection'
 
 const isDone = (goal: Goal) => Number(goal.done >= goal.target)
@@ -32,13 +32,16 @@ const [NotebooksProvider, useNotebooks] = createCollection<Notebook>(notebooksRe
 )
 const [PagesProvider, usePages] = createCollection<NotePage>(pagesRepo, (a, b) => a.position - b.position)
 
+/** Notícias guardadas: da pessoa, sem estudo. */
+const [NewsProvider, useNews] = createCollection<NewsSaved>(newsSavedRepo, (a, b) => b.created_at.localeCompare(a.created_at))
+
 /** Calendário: um só para todo o universo. */
 const [SessionsProvider, useSessions] = createCollection<StudySession>(
   sessionsRepo,
   (a, b) => a.day.localeCompare(b.day) || a.starts.localeCompare(b.starts) || a.ends.localeCompare(b.ends),
 )
 
-export { useFiles, useGoals, useLinks, useLogs, useMaps, useNotebooks, usePages, useSessions }
+export { useFiles, useGoals, useLinks, useLogs, useMaps, useNews, useNotebooks, usePages, useSessions }
 
 export function StudyDataProvider({ children }: { children: ReactNode }) {
   return (
@@ -49,7 +52,9 @@ export function StudyDataProvider({ children }: { children: ReactNode }) {
         <GoalsProvider>
           <NotebooksProvider>
             <PagesProvider>
-              <SessionsProvider>{children}</SessionsProvider>
+              <SessionsProvider>
+                <NewsProvider>{children}</NewsProvider>
+              </SessionsProvider>
             </PagesProvider>
           </NotebooksProvider>
         </GoalsProvider>

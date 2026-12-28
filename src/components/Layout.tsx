@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
-import { CalendarDays, FileText, GraduationCap, House, Link2, Network, Plus, Search, Settings, Timer } from 'lucide-react'
+import { CalendarDays, FileText, GraduationCap, House, Link2, Network, Newspaper, Plus, Search, Settings, Timer } from 'lucide-react'
 import type { Menu } from '../lib/types'
 import { useAuth } from '../state/auth'
 import { useMenus } from '../state/menus'
@@ -69,6 +69,10 @@ export function Layout() {
           <Search size={20} />
           <span>Buscar</span>
         </NavLink>
+        <NavLink to="/noticias" title="Notícias">
+          <Newspaper size={20} />
+          <span>Notícias</span>
+        </NavLink>
         <NavLink to="/cronometro" title="Cronômetro">
           <Timer size={20} />
           <span>Cronômetro</span>
@@ -110,6 +114,9 @@ export function Layout() {
         </NavLink>
         <span>
           <TimerPill compact />
+          <NavLink to="/noticias" className="botao-icone" aria-label="Notícias" title="Notícias">
+            <Newspaper size={20} />
+          </NavLink>
           <NavLink to="/busca" className="botao-icone" aria-label="Buscar" title="Buscar">
             <Search size={20} />
           </NavLink>

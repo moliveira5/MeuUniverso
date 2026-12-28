@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
+import { clearDevice } from '../lib/drafts'
 import { loginError, supabase } from '../lib/supabase'
 
 type Status = 'loading' | 'signedOut' | 'denied' | 'error' | 'ready'
@@ -67,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const result = await supabase?.auth.signOut({ scope: 'local' })
     if (result?.error) setError(result.error.message)
+    else clearDevice()
   }, [])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])

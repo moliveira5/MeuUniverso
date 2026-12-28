@@ -102,3 +102,34 @@ export interface StudySession {
   done: boolean
   created_at: string
 }
+
+/** Uma notícia do resumo diário. */
+export interface NewsItem {
+  topic: string
+  title: string
+  summary: string
+  source: string
+  /** Só endereços https de sites que a pesquisa usou. */
+  url: string | null
+}
+
+/** Resumo de notícias de um dia. */
+export interface NewsDigest {
+  id: string
+  day: string
+  items: NewsItem[]
+  topics: string[]
+  updated_at: string
+}
+
+/** Notícia que a pessoa escolheu guardar. */
+export interface NewsSaved {
+  id: string
+  title: string
+  summary: string
+  source: string
+  url: string | null
+  topic: string
+  day: string
+  created_at: string
+}

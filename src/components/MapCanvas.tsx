@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import MindElixir, { type MindElixirData, type Theme } from 'mind-elixir'
+import MindElixir, { type MindElixirData, type Theme, type Topic } from 'mind-elixir'
 import 'mind-elixir/style.css'
 import { CornerDownRight, ListPlus, Maximize, Pencil, PenLine, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { COLORS } from '../lib/catalog'
+import { limparMapa, topicosColados } from '../lib/mapaSeguro'
 import { limpar, type MapaDados, type Traco } from '../lib/traco'
 import { TintaMapa } from './TintaMapa'
 
@@ -124,8 +125,21 @@ export function MapCanvas({ initial, onChange }: Props) {
     map.bus.addListener('selectNewNode', selection)
     map.bus.addListener('unselectNodes', selection)
 
+    // Chega antes da biblioteca, que colaria os tópicos com qualquer HTML que viesse neles.
+    const caixa = box.current!
+    const paste = (event: ClipboardEvent) => {
+      const topics = topicosColados(event.clipboardData?.getData('text/plain') ?? '')
+      if (!topics) return
+      event.preventDefault()
+      event.stopPropagation()
+      const parent = map.currentNode
+      if (!parent || !topics.length) return
+      void Promise.resolve(map.copyNodes(topics.map((nodeObj) => ({ nodeObj })) as Topic[], parent)).then(changed)
+    }
+    caixa.addEventListener('paste', paste, true)
+
     let alive = true
-    void map.init(structuredClone(initial)).then(() => {
+    void map.init(limparMapa(structuredClone(initial))).then(() => {
       if (!alive) return
       last = JSON.stringify(read())
       const { offsetWidth, offsetHeight } = map.nodes
@@ -141,6 +155,7 @@ export function MapCanvas({ initial, onChange }: Props) {
     })
     return () => {
       alive = false
+      caixa.removeEventListener('paste', paste, true)
       finishEditing(map.container)
       check.current()
       mind.current = null

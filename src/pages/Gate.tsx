@@ -1,9 +1,10 @@
 import { ThemeToggle } from '../components/ThemeToggle'
+import { SignOutButton } from '../components/SignOutButton'
 import { useAuth } from '../state/auth'
 
 /** Tudo o que aparece antes de entrar: login, acesso negado, erro e carregamento. */
 export function Gate() {
-  const { status, email, error, signIn, signOut, retry } = useAuth()
+  const { status, email, error, signIn, retry } = useAuth()
 
   return (
     <main className="entrada">
@@ -34,9 +35,7 @@ export function Gate() {
           <p>
             A conta <strong>{email}</strong> não tem acesso a este app.
           </p>
-          <button type="button" className="botao principal" onClick={() => void signOut()}>
-            Usar outra conta
-          </button>
+          <SignOutButton label="Usar outra conta" className="botao principal" />
         </>
       )}
 
@@ -50,9 +49,7 @@ export function Gate() {
             <button type="button" className="botao principal" onClick={retry}>
               Tentar de novo
             </button>
-            <button type="button" className="botao" onClick={() => void signOut()}>
-              Sair
-            </button>
+            <SignOutButton />
           </div>
         </>
       )}

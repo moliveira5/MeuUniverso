@@ -1,6 +1,6 @@
 import { normalizeTools } from './catalog'
 import { supabase } from './supabase'
-import type { FileItem, Goal, LinkItem, Menu, MindMap, Notebook, NotePage, StudyLog, StudySession } from './types'
+import type { FileItem, Goal, LinkItem, Menu, MindMap, NewsSaved, Notebook, NotePage, StudyLog, StudySession } from './types'
 
 /** Toda leitura e gravação passa por aqui: Supabase ou, na demonstração, este navegador. */
 export interface Repo<T> {
@@ -145,4 +145,9 @@ export const sessionsRepo = createRepo<StudySession>({
   columns: 'id, menu_id, notebook_id, series_id, title, note, day, starts, ends, done, created_at',
   // O banco devolve os horários com segundos.
   parse: (row) => ({ ...row, starts: row.starts.slice(0, 5), ends: row.ends.slice(0, 5) }),
+})
+
+export const newsSavedRepo = createRepo<NewsSaved>({
+  table: 'news_saved',
+  columns: 'id, title, summary, source, url, topic, day, created_at',
 })

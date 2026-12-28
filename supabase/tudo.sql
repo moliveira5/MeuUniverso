@@ -403,3 +403,243 @@ grant execute on function public.is_admin() to authenticated;
 grant execute on function public.list_invites() to authenticated;
 grant execute on function public.invite_user(text) to authenticated;
 grant execute on function public.revoke_user(text) to authenticated;
+
+-- ===== 0009_noticias.sql =====
+-- MeuUniverso: notícias. Assuntos de interesse, resumo diário e notícias salvas.
+-- Rode depois de 0001_base.sql. Pode ser executado mais de uma vez.
+-- O resumo é gerado pela função "noticias" (supabase/functions/noticias), que grava com o login de quem pediu.
+
+-- Assuntos de interesse: uma linha por conta.
+create table if not exists public.news_settings (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null unique default auth.uid() references auth.users (id) on delete cascade,
+  topics     text[] not null default '{}' check (cardinality(topics) <= 20),
+  updated_at timestamptz not null default now()
+);
+
+-- Resumo do dia: uma linha por conta e dia. Atualizar no mesmo dia troca o conteúdo.
+create table if not exists public.news_digests (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  day        date not null,
+  items      jsonb not null default '[]' check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) <= 60),
+  topics     text[] not null default '{}',
+  model      text check (char_length(model) <= 80),
+  attempts   integer not null default 1 check (attempts between 1 and 20),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, day)
+);
+create index if not exists news_digests_user_day on public.news_digests (user_id, day desc);
+
+-- Notícias que a pessoa escolheu guardar.
+create table if not exists public.news_saved (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  title      text not null check (char_length(title) between 1 and 300),
+  summary    text not null default '' check (char_length(summary) <= 2000),
+  source     text not null default '' check (char_length(source) <= 120),
+  url        text check (url is null or (url ~* '^https?://' and char_length(url) <= 2000)),
+  topic      text not null default '' check (char_length(topic) <= 80),
+  day        date not null,
+  created_at timestamptz not null default now(),
+  unique (user_id, title, day)
+);
+create index if not exists news_saved_user on public.news_saved (user_id, created_at desc);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['news_settings', 'news_digests', 'news_saved'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('drop policy if exists "%s: acesso individual" on public.%I', t, t);
+    execute format(
+      'create policy "%s: acesso individual" on public.%I for all to authenticated
+         using (user_id = (select auth.uid()) and (select public.is_allowed()))
+         with check (user_id = (select auth.uid()) and (select public.is_allowed()))', t, t);
+  end loop;
+end $$;
+
+-- ===== 0010_noticias_limite.sql =====
+-- MeuUniverso: protege o limite diário de atualizações das notícias.
+-- Rode depois de 0009_noticias.sql. Pode ser executado mais de uma vez.
+--
+-- Antes, a própria conta podia apagar o resumo do dia ou zerar o contador de tentativas e
+-- gastar sem limite a cota gratuita do Gemini. Agora:
+--  1) o navegador só LÊ os resumos (news_digests);
+--  2) quem grava é a função save_news_digest, que valida o conteúdo;
+--  3) o limite diário fica em news_usage, tabela que o navegador não enxerga,
+--     e é contado por news_claim() com a data do servidor, não a do aparelho.
+
+-- 1) Resumos: só leitura para o navegador.
+alter table public.news_digests drop constraint if exists news_digests_topics_max;
+alter table public.news_digests add constraint news_digests_topics_max check (cardinality(topics) <= 20);
+
+drop policy if exists "news_digests: acesso individual" on public.news_digests;
+drop policy if exists "news_digests: leitura propria" on public.news_digests;
+create policy "news_digests: leitura propria" on public.news_digests
+  for select to authenticated
+  using (user_id = (select auth.uid()) and (select public.is_allowed()));
+revoke insert, update, delete, truncate, references, trigger on public.news_digests from authenticated;
+
+-- 2) Contador diário, invisível ao navegador.
+create table if not exists public.news_usage (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  day     date not null default current_date,
+  calls   integer not null default 0 check (calls >= 0),
+  primary key (user_id, day)
+);
+alter table public.news_usage enable row level security;
+revoke all on public.news_usage from anon, authenticated;
+-- Sem políticas e sem permissões: só as funções abaixo mexem nela.
+
+-- Reserva uma atualização do dia. Falha quando o limite (8 por dia) já foi usado.
+create or replace function public.news_claim()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+  used integer;
+begin
+  if uid is null or not public.is_allowed() then
+    raise exception 'sem acesso';
+  end if;
+  delete from public.news_usage where user_id = uid and day < current_date - 30;
+  insert into public.news_usage as u (user_id, day, calls) values (uid, current_date, 1)
+  on conflict (user_id, day) do update set calls = u.calls + 1 where u.calls < 8
+  returning u.calls into used;
+  if used is null then
+    raise exception 'limite diario de atualizacoes atingido';
+  end if;
+  return used;
+end;
+$$;
+
+-- 3) Grava o resumo do dia, depois de conferir o conteúdo.
+create or replace function public.save_news_digest(p_day date, p_items jsonb, p_topics text[], p_model text)
+returns public.news_digests
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+  saved public.news_digests;
+begin
+  if uid is null or not public.is_allowed() then
+    raise exception 'sem acesso';
+  end if;
+  if p_day < current_date - 1 or p_day > current_date + 1 then
+    raise exception 'dia invalido';
+  end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 60
+     or length(p_items::text) > 200000 then
+    raise exception 'itens invalidos';
+  end if;
+  -- Todo link precisa ser https; qualquer outro esquema (javascript:, data:...) é recusado.
+  if exists (
+    select 1 from jsonb_array_elements(p_items) e
+    where jsonb_typeof(e) <> 'object'
+       or (e ->> 'url' is not null and e ->> 'url' !~ '^https://')
+  ) then
+    raise exception 'link invalido';
+  end if;
+  insert into public.news_digests as d (user_id, day, items, topics, model, attempts, updated_at)
+  values (uid, p_day, p_items, coalesce(p_topics, '{}'), left(p_model, 80), 1, now())
+  on conflict (user_id, day) do update
+    set items = excluded.items, topics = excluded.topics, model = excluded.model,
+        attempts = least(d.attempts + 1, 20), updated_at = now()
+  returning d.* into saved;
+  return saved;
+end;
+$$;
+
+revoke all on function public.news_claim() from public, anon;
+revoke all on function public.save_news_digest(date, jsonb, text[], text) from public, anon;
+grant execute on function public.news_claim() to authenticated;
+grant execute on function public.save_news_digest(date, jsonb, text[], text) to authenticated;
+
+-- ===== 0011_limites.sql =====
+-- MeuUniverso: limites de uso por conta, para uma conta só não encher o banco gratuito (500 MB).
+-- Rode depois de 0010_noticias_limite.sql. Pode ser executado mais de uma vez.
+
+-- 1) Tamanho de cada registro ----------------------------------------------
+alter table public.mind_maps drop constraint if exists mind_maps_tamanho;
+alter table public.mind_maps add constraint mind_maps_tamanho check (octet_length(data::text) <= 4000000);
+alter table public.note_pages drop constraint if exists note_pages_tamanho;
+alter table public.note_pages add constraint note_pages_tamanho check (octet_length(content::text) <= 4000000);
+alter table public.menus drop constraint if exists menus_tamanho;
+alter table public.menus add constraint menus_tamanho
+  check (char_length(icon) <= 40 and char_length(color) <= 40 and octet_length(tools::text) <= 20000);
+alter table public.news_settings drop constraint if exists news_settings_tamanho;
+alter table public.news_settings add constraint news_settings_tamanho check (octet_length(topics::text) <= 8000);
+
+-- 2) Quantidade de registros por conta --------------------------------------
+-- Confere uma vez por comando, depois da gravação: um envio em lote também conta.
+create or replace function public.check_row_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  total bigint;
+begin
+  execute format('select count(*) from public.%I where user_id = $1', tg_table_name) into total using auth.uid();
+  if total > tg_argv[0]::bigint then
+    raise exception 'limite de registros atingido' using errcode = '54000';
+  end if;
+  return null;
+end;
+$$;
+
+-- 3) Espaço total de mapas e páginas por conta: 100 MB -----------------------
+create or replace function public.check_space_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if (select coalesce(sum(pg_column_size(m.data)), 0) from public.mind_maps m where m.user_id = auth.uid())
+   + (select coalesce(sum(pg_column_size(p.content)), 0) from public.note_pages p where p.user_id = auth.uid())
+   > 100000000 then
+    raise exception 'limite de espaco atingido' using errcode = '54000';
+  end if;
+  return null;
+end;
+$$;
+revoke all on function public.check_row_limit() from public, anon, authenticated;
+revoke all on function public.check_space_limit() from public, anon, authenticated;
+
+do $$
+declare
+  item record;
+begin
+  for item in
+    select * from (values
+      ('menus', 200), ('links', 5000), ('mind_maps', 1000), ('goals', 5000), ('notebooks', 1000), ('note_pages', 5000),
+      ('study_sessions', 20000), ('drive_files', 5000), ('study_logs', 20000), ('news_saved', 5000)
+    ) as t (tabela, maximo)
+  loop
+    execute format('drop trigger if exists limite_registros on public.%I', item.tabela);
+    execute format(
+      'create trigger limite_registros after insert on public.%I for each statement execute function public.check_row_limit(%s)',
+      item.tabela, item.maximo);
+    -- O navegador só precisa ler, criar, alterar e apagar.
+    execute format('revoke truncate, references, trigger on public.%I from authenticated', item.tabela);
+  end loop;
+end $$;
+revoke truncate, references, trigger on public.news_settings from authenticated;
+
+drop trigger if exists limite_espaco on public.mind_maps;
+create trigger limite_espaco after insert or update on public.mind_maps
+  for each statement execute function public.check_space_limit();
+drop trigger if exists limite_espaco on public.note_pages;
+create trigger limite_espaco after insert or update on public.note_pages
+  for each statement execute function public.check_space_limit();

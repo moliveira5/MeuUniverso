@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { backupJson, backupMarkdown, backupName, download, readAll } from '../lib/backup'
 import { InvitesPanel } from '../components/InvitesPanel'
+import { SignOutButton } from '../components/SignOutButton'
 import { useAuth } from '../state/auth'
 import { setPreference, useTheme, type Preference } from '../state/theme'
 
@@ -12,7 +13,7 @@ const THEMES: [Preference, string][] = [
 ]
 
 export function SettingsPage() {
-  const { demo, name, email, error, signOut } = useAuth()
+  const { demo, name, email, error } = useAuth()
   const { preference } = useTheme()
   const [exporting, setExporting] = useState<'json' | 'md' | null>(null)
   const [exportMessage, setExportMessage] = useState('')
@@ -89,9 +90,7 @@ export function SettingsPage() {
               {name && <br />}
               {email}
             </p>
-            <button type="button" className="botao" onClick={() => void signOut()}>
-              Sair
-            </button>
+            <SignOutButton />
             {error && (
               <p className="erro" role="alert">
                 {error}

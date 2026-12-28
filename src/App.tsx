@@ -9,6 +9,7 @@ import { Home } from './pages/Home'
 import { LinksPage } from './pages/LinksPage'
 import { MapsPage } from './pages/MapsPage'
 import { MenuPage } from './pages/MenuPage'
+import { NewsPage } from './pages/NewsPage'
 import { SearchPage } from './pages/SearchPage'
 import { TimerPage } from './pages/TimerPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -56,6 +57,7 @@ export function App() {
             />
             <Route path="links" element={<LinksPage />} />
             <Route path="m/:menuId/:toolId?" element={<MenuPage />} />
+            <Route path="noticias" element={<NewsPage />} />
             <Route path="busca" element={<SearchPage />} />
             <Route path="cronometro" element={<TimerPage />} />
             <Route path="ajustes" element={<SettingsPage />} />
