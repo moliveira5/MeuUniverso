@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { X } from 'lucide-react'
-import { MAX_TOPICS, MAX_TOPIC_TEXT, progressOf, withDay } from '../lib/topics'
+import { MAX_TOPICS, MAX_TOPIC_TEXT, progressOf, withDay, withIds } from '../lib/topics'
 import type { Goal } from '../lib/types'
 import { useGoals } from '../state/studyData'
+import { useSynced } from '../state/useSynced'
 import { DateField } from './DateField'
 import { DeleteZone } from './DeleteZone'
 import { Dialog } from './Dialog'
@@ -19,7 +20,8 @@ interface Props {
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : NaN)
 
 export function GoalEditor({ goal, menuId, onClose }: Props) {
-  const { save, remove } = useGoals()
+  const { remove } = useGoals()
+  const { saveGoal: save } = useSynced()
   const [title, setTitle] = useState(goal?.title ?? '')
   const [target, setTarget] = useState(String(goal?.target ?? ''))
   const [done, setDone] = useState(String(goal?.done ?? 0))
@@ -44,7 +46,7 @@ export function GoalEditor({ goal, menuId, onClose }: Props) {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const list = withTyped().map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text)
+    const list = withIds(withTyped()).map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text)
     const fromList = list.length ? progressOf(list) : null
     const total = fromList?.target ?? whole(target)
     const current = fromList?.done ?? whole(done)

@@ -51,6 +51,8 @@ export interface MindMap extends StudyItem {
 
 /** Um item a estudar dentro de uma meta. */
 export interface GoalTopic {
+  /** Liga o tópico aos seus horários; o app sempre preenche ao ler ou gravar. */
+  id?: string
   text: string
   /** Assunto que reúne o tópico com outros; vazio quando não há. */
   group: string
@@ -103,6 +105,9 @@ export interface StudySession {
   notebook_id: string | null
   /** Une os horários criados pela mesma repetição semanal. */
   series_id: string | null
+  /** Meta e tópico que este horário estuda; vazios quando não há ligação. */
+  goal_id: string | null
+  topic_id: string | null
   /** Vazio = aparece com o nome do estudo. */
   title: string
   note: string

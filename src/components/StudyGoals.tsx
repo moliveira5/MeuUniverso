@@ -4,6 +4,7 @@ import { shortDate, today } from '../lib/date'
 import { progressOf } from '../lib/topics'
 import type { Goal } from '../lib/types'
 import { useGoals } from '../state/studyData'
+import { useSynced } from '../state/useSynced'
 import { CollectionStatus } from './CollectionStatus'
 import { GoalEditor } from './GoalEditor'
 import { TopicList } from './TopicList'
@@ -19,6 +20,7 @@ function dueText(goal: Goal) {
 /** Metas com progresso. */
 export function StudyGoals({ menuId }: { menuId: string }) {
   const collection = useGoals()
+  const { saveGoal } = useSynced()
   // undefined = fechado, null = nova meta
   const [editing, setEditing] = useState<Goal | null | undefined>(undefined)
   const [error, setError] = useState('')
@@ -33,7 +35,7 @@ export function StudyGoals({ menuId }: { menuId: string }) {
   async function update(goal: Goal) {
     setError('')
     try {
-      await collection.save(goal)
+      await saveGoal(goal)
     } catch {
       setError('O progresso não foi salvo. Verifique a conexão e tente de novo.')
     }

@@ -8,7 +8,7 @@ import { buildAgenda, FULL_DAY, type AgendaItem } from '../lib/agenda'
 import { addDays, duration, fromDay, shortDate, today, toMinutes, toTime } from '../lib/date'
 import { MAX_CHARS, parsePlan, type PlanResult } from '../lib/planImport'
 import { plain } from '../lib/search'
-import { progressOf, splitTopic, withDay } from '../lib/topics'
+import { progressOf, splitTopic, withDay, withIds } from '../lib/topics'
 import type { Goal, GoalTopic, StudySession } from '../lib/types'
 import { TopicList } from '../components/TopicList'
 import { useMenus } from '../state/menus'
@@ -244,22 +244,25 @@ export function ImportPlanPage() {
   const nothing = !newStudies && !newGoals && !filledGoals && !plannedGoals
 
   /** Os horários do calendário, um para cada tópico (ou parte dele, se for longo). */
-  function toSessions(menuOf: Map<string, string>): StudySession[] {
+  function toSessions(saved: Map<string, Goal>): StudySession[] {
     const series_id = blocks.length > 1 ? crypto.randomUUID() : null
     const created_at = new Date().toISOString()
     return blocks.map((b) => {
       const at = b.key.lastIndexOf(':')
       const g = shown.get(b.key.slice(0, at))!
-      const topic = g.topics[Number(b.key.slice(at + 1))]
+      const goal = saved.get(g.goal.key)!
+      const topic = goal.topics[Number(b.key.slice(at + 1))]
       const [lead, detail] = topic ? splitTopic(topic.text) : [g.goal.title, '']
       const title = topic?.group ? `${splitTopic(topic.group)[0]}: ${lead}` : lead
       return {
         id: crypto.randomUUID(),
-        menu_id: menuOf.get(g.goal.key)!,
+        menu_id: goal.menu_id,
+        goal_id: goal.id,
+        topic_id: topic?.id ?? null,
         notebook_id: null,
         series_id,
         title: title.length > 120 ? `${title.slice(0, 119)}…` : title,
-        note: topic ? [detail, `Meta: ${g.goal.title}`].filter(Boolean).join('\n').slice(0, 1000) : '',
+        note: topic ? [detail, `Meta: ${goal.title}`].filter(Boolean).join('\n').slice(0, 1000) : '',
         day: b.day,
         starts: toTime(b.from),
         ends: toTime(b.to === FULL_DAY ? b.to - 1 : b.to),
@@ -275,7 +278,7 @@ export function ImportPlanPage() {
     let madeStudies = 0
     try {
       const toSave: Goal[] = []
-      const menuOf = new Map<string, string>()
+      const saved = new Map<string, Goal>()
       // Um instante diferente para cada meta mantém a ordem do arquivo.
       const start = Date.now()
       const stamp = () => new Date(start + toSave.length).toISOString()
@@ -296,26 +299,26 @@ export function ImportPlanPage() {
         }
         onlyId = chosen.length === 1 ? menuId : null
         for (const { goal: g, known, topics, due } of picked) {
-          menuOf.set(g.key, menuId)
-          if (known) {
-            toSave.push({ ...known, ...progressOf(topics), due: known.due ?? (due || null), created_at: stamp() })
-            continue
-          }
-          toSave.push({
-            id: crypto.randomUUID(),
-            menu_id: menuId,
-            title: g.title.trim().slice(0, 120),
-            unit: g.unit,
-            target: g.target,
-            done: g.done,
-            due: g.due || due || null,
-            topics,
-            created_at: stamp(),
-          })
+          const list = withIds(topics)
+          const goal: Goal = known
+            ? { ...known, ...progressOf(list), due: known.due ?? (due || null), created_at: stamp() }
+            : {
+                id: crypto.randomUUID(),
+                menu_id: menuId,
+                title: g.title.trim().slice(0, 120),
+                unit: g.unit,
+                target: g.target,
+                done: g.done,
+                due: g.due || due || null,
+                topics: list,
+                created_at: stamp(),
+              }
+          toSave.push(goal)
+          saved.set(g.key, goal)
         }
       }
       // O calendário vem antes: se as metas falharem, ele é desfeito e dá para importar de novo sem repetir horários.
-      const calendar = toSessions(menuOf)
+      const calendar = toSessions(saved)
       if (calendar.length) await sessions.save(...calendar)
       try {
         if (toSave.length) await goals.save(...toSave)

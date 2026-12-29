@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { addDays, daysBetween, duration, fromDay, shortDate, today, toMinutes, toTime } from '../lib/date'
 import type { StudySession } from '../lib/types'
-import { useNotebooks, useSessions } from '../state/studyData'
+import { useGoals, useNotebooks, useSessions } from '../state/studyData'
+import { useSynced } from '../state/useSynced'
 import { useSessionInfo } from '../state/useSessionInfo'
 import { DeleteZone } from './DeleteZone'
 import { Dialog } from './Dialog'
@@ -17,7 +18,9 @@ const VALID_DAY = /^\d{4}-\d{2}-\d{2}$/
 const weekdayOf = (day: string) => fromDay(day).getDay()
 
 export function SessionEditor({ draft, onClose }: { draft: SessionDraft; onClose(): void }) {
-  const { items, save, remove } = useSessions()
+  const { items, remove } = useSessions()
+  const { items: goals } = useGoals()
+  const { saveSessions: save } = useSynced()
   const { items: notebooks } = useNotebooks()
   const info = useSessionInfo()
   const existing = items.find((s) => s.id === draft.id)
@@ -36,6 +39,9 @@ export function SessionEditor({ draft, onClose }: { draft: SessionDraft; onClose
   const [until, setUntil] = useState(() => addDays(start.day ?? today(), 84))
   const [following, setFollowing] = useState(false)
   const { busy, error, setError, run } = useDialogAction(onClose)
+
+  const goal = existing?.goal_id ? goals.find((g) => g.id === existing.goal_id) : undefined
+  const linked = goal && (existing?.topic_id ? goal.topics.some((t) => t.id === existing.topic_id) : !goal.topics.length)
 
   const options = notebooks.filter((n) => n.menu_id === study)
   const notebookId = options.some((n) => n.id === notebook) ? notebook : ''
@@ -100,6 +106,8 @@ export function SessionEditor({ draft, onClose }: { draft: SessionDraft; onClose
           ...fields,
           id: (i === 0 && existing?.id) || crypto.randomUUID(),
           series_id,
+          goal_id: (i === 0 && existing?.goal_id) || null,
+          topic_id: (i === 0 && existing?.topic_id) || null,
           day: date,
           done: i === 0 && done,
           created_at,
@@ -135,6 +143,7 @@ export function SessionEditor({ draft, onClose }: { draft: SessionDraft; onClose
               placeholder="Ex.: Revisar o módulo 1"
             />
           </label>
+          {linked && <p className="dica">Ligado à meta “{goal.title}”: concluir ou mudar o dia aqui atualiza o tópico lá.</p>}
           <div className="campos-horario">
             <label className="campo">
               <span>Dia</span>

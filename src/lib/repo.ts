@@ -147,9 +147,9 @@ export const logsRepo = createRepo<StudyLog>({
 
 export const sessionsRepo = createRepo<StudySession>({
   table: 'study_sessions',
-  columns: 'id, menu_id, notebook_id, series_id, title, note, day, starts, ends, done, created_at',
+  columns: 'id, menu_id, notebook_id, series_id, goal_id, topic_id, title, note, day, starts, ends, done, created_at',
   // O banco devolve os horários com segundos.
-  parse: (row) => ({ ...row, starts: row.starts.slice(0, 5), ends: row.ends.slice(0, 5) }),
+  parse: (row) => ({ ...row, goal_id: row.goal_id ?? null, topic_id: row.topic_id ?? null, starts: row.starts.slice(0, 5), ends: row.ends.slice(0, 5) }),
 })
 
 export const newsSavedRepo = createRepo<NewsSaved>({

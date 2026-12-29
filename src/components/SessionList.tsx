@@ -3,7 +3,7 @@ import { Check, NotebookPen } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { fromDay, today } from '../lib/date'
 import type { StudySession } from '../lib/types'
-import { useSessions } from '../state/studyData'
+import { useSynced } from '../state/useSynced'
 import { useSessionInfo } from '../state/useSessionInfo'
 
 interface Props {
@@ -20,14 +20,14 @@ function dayLabel(day: string) {
 
 /** Horários em lista, com a marcação de concluído. */
 export function SessionList({ sessions, onEdit, withDay }: Props) {
-  const { save } = useSessions()
+  const { saveSessions } = useSynced()
   const info = useSessionInfo()
   const [error, setError] = useState('')
 
   async function toggle(session: StudySession) {
     setError('')
     try {
-      await save({ ...session, done: !session.done })
+      await saveSessions({ ...session, done: !session.done })
     } catch {
       setError('A mudança não foi salva. Verifique a conexão e tente de novo.')
     }

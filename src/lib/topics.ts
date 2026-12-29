@@ -13,13 +13,17 @@ export function withDay({ day: _old, ...topic }: GoalTopic, day: string): GoalTo
 /** Lê o que veio do banco ou do navegador, sem confiar no formato. */
 export function normalizeTopics(value: unknown): GoalTopic[] {
   if (!Array.isArray(value)) return []
-  return value.flatMap((item) => {
+  return value.flatMap((item, index) => {
     if (!item || typeof item !== 'object') return []
-    const { text, group, done, day } = item as Record<string, unknown>
+    const { id, text, group, done, day } = item as Record<string, unknown>
     if (typeof text !== 'string' || !text.trim()) return []
-    return [{ text, group: typeof group === 'string' ? group : '', done: done === true, ...(typeof day === 'string' && VALID_DAY.test(day) ? { day } : {}) }]
+    // Sem id (listas gravadas antes da ligação com o calendário), vale a posição: é igual em todos os aparelhos.
+    return [{ id: typeof id === 'string' && id ? id : `t${index}`, text, group: typeof group === 'string' ? group : '', done: done === true, ...(typeof day === 'string' && VALID_DAY.test(day) ? { day } : {}) }]
   })
 }
+
+/** Dá um id aos tópicos novos. */
+export const withIds = (topics: GoalTopic[]) => topics.map((t) => (t.id ? t : { ...t, id: crypto.randomUUID() }))
 
 /** Com tópicos, o total e o progresso da meta vêm deles. */
 export const progressOf = (topics: GoalTopic[]) => ({
