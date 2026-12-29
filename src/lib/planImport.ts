@@ -18,6 +18,16 @@ export interface PlanGoal {
   done: number
   /** AAAA-MM-DD */
   due: string | null
+  /** O que estudar em cada item; vazio quando o título não tem lista. */
+  topics: PlanTopic[]
+}
+
+export interface PlanTopic {
+  text: string
+  group: string
+  done: boolean
+  /** Data escrita no próprio item. */
+  day?: string
 }
 
 export interface PlanStudy {
@@ -51,6 +61,9 @@ export interface PlanOptions {
 export const MAX_STUDIES = 40
 export const MAX_GOALS = 300
 export const MAX_CHARS = 1_000_000
+/** Iguais aos de src/lib/topics.ts; repetidos porque este arquivo não depende do app. */
+const MAX_TOPICS = 300
+const MAX_TOPIC_TEXT = 300
 
 // ---------- texto ----------
 
@@ -58,14 +71,17 @@ const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toL
 
 /** Tira a marcação do Markdown e deixa só o texto. */
 function clean(raw: string) {
+  // Trechos entre crases são texto literal: `<tools>` não é uma tag para tirar.
+  const codes: string[] = []
   return raw
+    .replace(/`([^`]*)`/g, (_, code: string) => `\uE000${codes.push(code) - 1}\uE001`)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, '')
     .replace(/(\*\*|__)(.+?)\1/g, '$2')
     .replace(/(^|[\s(])\*(\S[^*]*?)\*(?=$|[\s).,;:!?])/g, '$1$2')
-    .replace(/`([^`]*)`/g, '$1')
     .replace(/~~(.+?)~~/g, '$1')
+    .replace(/\uE000(\d+)\uE001/g, (_, i: string) => codes[Number(i)] ?? '')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -234,6 +250,8 @@ function tokenize(markdown: string): Node[] {
 
 interface Leaf {
   raw: string
+  /** Item de cima, quando este é um subitem. */
+  group: string
   done: boolean
 }
 
@@ -252,8 +270,11 @@ const newSection = (level: number, raw: string): Section => ({ level, raw, leave
 function buildTree(nodes: Node[]): Section {
   const root = newSection(0, '')
   const stack: Section[] = [root]
+  // Itens de cima ainda abertos, para saber o assunto de cada subitem.
+  let open: { indent: number; text: string; done: boolean }[] = []
   nodes.forEach((node, i) => {
     if (node.type === 'heading') {
+      open = []
       while (stack[stack.length - 1].level >= node.level) stack.pop()
       const section = newSection(node.level, node.text)
       stack[stack.length - 1].children.push(section)
@@ -263,14 +284,19 @@ function buildTree(nodes: Node[]): Section {
     const top = stack[stack.length - 1]
     if (node.type === 'item') {
       // Item com subitens é só um agrupador: contam os subitens.
+      open = open.filter((p) => p.indent < node.indent)
+      const parent = open[open.length - 1]
+      // Subitem sem caixinha segue a do item de cima.
+      const done = node.checked ?? parent?.done ?? false
       const next = nodes[i + 1]
       if (next?.type === 'item' && next.indent > node.indent) {
         top.parents.push(node.text)
+        open.push({ indent: node.indent, text: clean(node.text).replace(/\s*:$/, ''), done })
         return
       }
-      if (clean(node.text)) top.leaves.push({ raw: node.text, done: node.checked === true })
+      if (clean(node.text)) top.leaves.push({ raw: node.text, group: open.map((p) => p.text).join(' › '), done })
     } else if (node.type === 'row') {
-      top.leaves.push({ raw: node.text, done: false })
+      top.leaves.push({ raw: node.text, group: '', done: false })
     } else {
       top.texts.push(node.text)
     }
@@ -339,12 +365,17 @@ function goalsOf(study: Section, today: string, studyName: string) {
     const last = trail[trail.length - 1]
     const unit = last ? (clean(last.raw).match(UNIT)?.[1].toLowerCase() ?? '') : ''
     if (milestone) {
-      goals.push({ title: cut(title || studyName, 120), unit: '', target: 1, done: 0, due: latest(dates) })
+      goals.push({ title: cut(title || studyName, 120), unit: '', target: 1, done: 0, due: latest(dates), topics: [] })
       return
     }
     const target = Math.min(section.leaves.length, 9999)
     const done = Math.min(section.leaves.filter((l) => l.done).length, target)
-    goals.push({ title: cut(title || 'Tópicos', 120), unit: unit || 'tópicos', target, done, due: latest(dates) })
+    const topics = section.leaves.map((l) => {
+      const text = clean(l.raw)
+      const day = latest(findDates(text, today).map((d) => d.day))
+      return { text: cut(text, MAX_TOPIC_TEXT), group: cut(l.group, MAX_TOPIC_TEXT), done: l.done, ...(day ? { day } : {}) }
+    })
+    goals.push({ title: cut(title || 'Tópicos', 120), unit: unit || 'tópicos', target, done, due: latest(dates), topics })
   }
 
   function walk(trail: Section[], section: Section) {
@@ -369,6 +400,8 @@ function mergeGoals(goals: Omit<PlanGoal, 'key'>[]) {
     }
     known.target = Math.min(known.target + g.target, 9999)
     known.done = Math.min(known.done + g.done, known.target)
+    // Só vale a lista completa: com uma parte sem itens, a meta fica só com a contagem.
+    known.topics = known.topics.length && g.topics.length ? [...known.topics, ...g.topics] : []
     known.due = latest([known.due, g.due].filter((d): d is string => !!d))
     if (!known.unit) known.unit = g.unit
   }
@@ -434,6 +467,15 @@ export function parsePlan(markdown: string, { today, fallbackName, studyLevel }:
     notes.push(`O arquivo tem ${studies.length} estudos. Só os ${MAX_STUDIES} primeiros foram mantidos.`)
     studies = studies.slice(0, MAX_STUDIES)
   }
+  let tooLong = 0
+  for (const s of studies) {
+    for (const g of s.goals) {
+      if (g.topics.length <= MAX_TOPICS) continue
+      g.topics = []
+      tooLong++
+    }
+  }
+  if (tooLong) notes.push(`${tooLong} ${tooLong === 1 ? 'meta tem' : 'metas têm'} mais de ${MAX_TOPICS} itens e ${tooLong === 1 ? 'fica' : 'ficam'} só com a contagem, sem a lista de tópicos.`)
   let total = 0
   let cutGoals = 0
   const result: PlanStudy[] = studies.map((s, i) => {

@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { toDay } from './date'
+import { normalizeTopics } from './topics'
 import { docMarkdown, mapOutline } from './text'
 import type { JSONContent } from '@tiptap/react'
 
@@ -64,6 +65,7 @@ export function backupMarkdown(dump: Dump) {
       out.push('### Metas', '')
       for (const g of goals) {
         out.push(`- ${text(g.title)}: ${g.done}/${g.target} ${text(g.unit)}${g.due ? ` (até ${text(g.due)})` : ''}`)
+        for (const t of normalizeTopics(g.topics)) out.push(`  - [${t.done ? 'x' : ' '}] ${t.group ? `${t.group}: ` : ''}${t.text}`)
       }
       out.push('')
     }

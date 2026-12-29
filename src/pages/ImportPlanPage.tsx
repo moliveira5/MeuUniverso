@@ -2,12 +2,17 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, FileUp } from 'lucide-react'
 import { COLORS, normalizeTools } from '../lib/catalog'
-import { today } from '../lib/date'
+import { AgendaForm, type AgendaSettings } from '../components/AgendaForm'
+import { DateField } from '../components/DateField'
+import { buildAgenda, FULL_DAY, type AgendaItem } from '../lib/agenda'
+import { addDays, duration, fromDay, shortDate, today, toMinutes, toTime } from '../lib/date'
 import { MAX_CHARS, parsePlan, type PlanResult } from '../lib/planImport'
 import { plain } from '../lib/search'
-import type { Goal } from '../lib/types'
+import { progressOf, splitTopic, withDay } from '../lib/topics'
+import type { Goal, GoalTopic, StudySession } from '../lib/types'
+import { TopicList } from '../components/TopicList'
 import { useMenus } from '../state/menus'
-import { useGoals } from '../state/studyData'
+import { useGoals, useSessions } from '../state/studyData'
 
 const COLOR_KEYS = Object.keys(COLORS)
 
@@ -44,6 +49,7 @@ interface EditableGoal {
   target: number
   done: number
   due: string
+  topics: GoalTopic[]
 }
 
 interface EditableStudy {
@@ -53,6 +59,12 @@ interface EditableStudy {
   description: string
   icon: string
   goals: EditableGoal[]
+}
+
+/** Põe os tópicos numa meta que só tinha a contagem, sem perder o que já foi avançado. */
+function fillTopics(goal: Goal, topics: GoalTopic[]): Goal {
+  let missing = goal.done - topics.filter((t) => t.done).length
+  return { ...goal, ...progressOf(topics.map((t) => (!t.done && missing-- > 0 ? { ...t, done: true } : t))) }
 }
 
 const toEditable = (result: PlanResult): EditableStudy[] =>
@@ -68,6 +80,7 @@ const toEditable = (result: PlanResult): EditableStudy[] =>
 export function ImportPlanPage() {
   const { menus, create } = useMenus()
   const goals = useGoals()
+  const sessions = useSessions()
 
   const [source, setSource] = useState<Source | null>(null)
   const [pasted, setPasted] = useState('')
@@ -75,7 +88,18 @@ export function ImportPlanPage() {
   const [plan, setPlan] = useState<EditableStudy[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [report, setReport] = useState<{ studies: number; goals: number; onlyId: string | null } | null>(null)
+  const [report, setReport] = useState<{ studies: number; goals: number; filled: number; sessions: string[]; onlyId: string | null } | null>(null)
+  const [agenda, setAgenda] = useState<AgendaSettings>(() => ({
+    on: false,
+    calendar: true,
+    start: addDays(today(), 1),
+    weekdays: [1, 2, 3, 4, 5],
+    perDay: 60,
+    perTopic: 60,
+    at: '19:00',
+  }))
+  /** Datas escolhidas à mão, por "meta:posição do tópico"; vazio volta ao automático. */
+  const [pins, setPins] = useState<Record<string, string>>({})
 
   const parsed = useMemo(
     () => (source ? parsePlan(source.text, { today: today(), fallbackName: source.fallbackName, studyLevel: level }) : null),
@@ -86,6 +110,7 @@ export function ImportPlanPage() {
   const [seen, setSeen] = useState<PlanResult | null>(null)
   if (parsed !== seen) {
     setSeen(parsed)
+    setPins({})
     setPlan(parsed ? toEditable(parsed) : [])
   }
 
@@ -119,17 +144,130 @@ export function ImportPlanPage() {
     )
 
   const existingMenu = (name: string) => menus.find((m) => plain(m.name) === plain(name.trim()))
-  const alreadyThere = (menuId: string | undefined, title: string) =>
-    !!menuId && goals.items.some((g) => g.menu_id === menuId && plain(g.title) === plain(title.trim()))
+  const existingGoal = (menuId: string | undefined, title: string) =>
+    menuId ? goals.items.find((g) => g.menu_id === menuId && plain(g.title) === plain(title.trim())) : undefined
 
-  const chosen = plan
-    .filter((s) => s.include && s.name.trim())
-    .map((s) => {
-      const menu = existingMenu(s.name)
-      return { study: s, menu, goals: s.goals.filter((g) => g.include && g.title.trim() && !alreadyThere(menu?.id, g.title)) }
-    })
+  /**
+   * nova: será criada; completar: existe, mas sem a lista de tópicos;
+   * planejar: existe com tópicos sem data; repetida: não há o que fazer.
+   */
+  function modeOf(known: Goal | undefined, goal: EditableGoal) {
+    if (!known) return 'nova'
+    if (!known.topics.length) return goal.topics.length ? 'completar' : 'repetida'
+    return known.topics.some((t) => t.day) || known.topics.every((t) => t.done) ? 'repetida' : 'planejar'
+  }
+
+  const rows = plan.map((study) => {
+    const menu = existingMenu(study.name)
+    return {
+      study,
+      menu,
+      goals: study.goals.map((goal) => {
+        const known = existingGoal(menu?.id, goal.title)
+        const mode = modeOf(known, goal)
+        const base =
+          known && mode === 'completar'
+            ? fillTopics(known, goal.topics).topics
+            : known && mode === 'planejar'
+              ? known.topics.map((t) => ({ ...t, day: goal.topics.find((g) => g.text === t.text && g.group === t.group)?.day }))
+              : goal.topics
+        const pinned = base.map((t, i) => (t.done ? t : withDay(t, pins[`${goal.key}:${i}`] ?? t.day ?? '')))
+        const include = study.include && goal.include && !!study.name.trim() && !!goal.title.trim() && mode !== 'repetida'
+        // Um título sem lista ("Prova final") entra na agenda como um item só, no prazo dele.
+        const single = mode === 'nova' && !pinned.length && goal.target === 1 && goal.done === 0
+        return { goal, known, mode, pinned, include, single }
+      }),
+    }
+  })
+
+  const items: AgendaItem[] = rows.flatMap((r) =>
+    r.goals
+      .filter((g) => g.include)
+      .flatMap((g) => [
+        ...g.pinned.flatMap((t, i) => (t.done ? [] : [{ key: `${g.goal.key}:${i}`, pin: t.day ?? '' }])),
+        ...(g.single ? [{ key: `${g.goal.key}:unica`, pin: g.goal.due }] : []),
+      ]),
+  )
+  const at = /^\d{2}:\d{2}$/.test(agenda.at) ? toMinutes(agenda.at) : null
+  const planned = agenda.on
+    ? buildAgenda(items, { start: agenda.start, weekdays: agenda.weekdays, perDay: agenda.perDay, perTopic: agenda.perTopic, at: at ?? 0 })
+    : null
+
+  const chosen = rows
+    .filter((r) => r.study.include && r.study.name.trim())
+    .map((r) => ({
+      study: r.study,
+      menu: r.menu,
+      goals: r.goals
+        .filter((g) => g.include)
+        .map((g) => {
+          const topics = planned
+            ? g.pinned.map((t, i) => (t.done ? t : withDay(t, planned.dayOf.get(`${g.goal.key}:${i}`) ?? '')))
+            : g.pinned
+          const days = topics.flatMap((t) => (!t.done && t.day ? [t.day] : []))
+          if (g.single && planned) days.push(planned.dayOf.get(`${g.goal.key}:unica`) ?? '')
+          return { ...g, topics, due: planned ? days.reduce((x, y) => (y > x ? y : x), '') : '' }
+        })
+        .filter((g) => g.mode !== 'planejar' || g.topics.some((t) => t.day)),
+    }))
+  const count = (mode: string) => chosen.reduce((sum, c) => sum + c.goals.filter((g) => g.mode === mode).length, 0)
   const newStudies = chosen.filter((c) => !c.menu).length
-  const newGoals = chosen.reduce((sum, c) => sum + c.goals.length, 0)
+  const newGoals = count('nova')
+  const filledGoals = count('completar')
+  const plannedGoals = count('planejar')
+  const shown = new Map(chosen.flatMap((c) => c.goals.map((g) => [g.goal.key, g] as const)))
+
+  const blocks = planned && agenda.calendar ? planned.blocks : []
+  const clashes = blocks.filter((b) =>
+    sessions.items.some((x) => x.day === b.day && toMinutes(x.starts) < b.to && toMinutes(x.ends) > b.from),
+  ).length
+  const problem = !planned
+    ? ''
+    : !agenda.weekdays.length
+      ? 'Escolha pelo menos um dia de estudo.'
+      : at === null
+        ? 'Escolha o horário em que você começa a estudar.'
+        : planned.tooLong
+          ? 'Com esse ritmo, o plano passa de três anos. Aumente o tempo por dia ou escolha mais dias.'
+          : planned.overflow && agenda.calendar
+            ? `Em ${shortDate(fromDay(planned.overflow))}, o estudo passaria da meia-noite. Comece mais cedo, reduza o tempo ou mude uma das datas.`
+            : ''
+  const lastDay = planned?.blocks[planned.blocks.length - 1]?.day
+  const summary = !planned
+    ? ''
+    : lastDay
+      ? `${items.length} ${items.length === 1 ? 'tópico' : 'tópicos'} em ${new Set(planned.blocks.map((b) => b.day)).size} dias de estudo, de ${shortDate(fromDay(planned.blocks[0].day))} a ${shortDate(fromDay(lastDay))}.${
+          clashes ? ` ${clashes} ${clashes === 1 ? 'horário coincide' : 'horários coincidem'} com o que já está no calendário.` : ''
+        }${agenda.perTopic < agenda.perDay && agenda.perDay % agenda.perTopic ? ` Cada dia usa ${duration(agenda.perDay - (agenda.perDay % agenda.perTopic))}, para não dividir tópicos.` : ''}`
+      : 'Não há tópicos pendentes para planejar.'
+  const loading = goals.status !== 'ready' || sessions.status !== 'ready'
+  const nothing = !newStudies && !newGoals && !filledGoals && !plannedGoals
+
+  /** Os horários do calendário, um para cada tópico (ou parte dele, se for longo). */
+  function toSessions(menuOf: Map<string, string>): StudySession[] {
+    const series_id = blocks.length > 1 ? crypto.randomUUID() : null
+    const created_at = new Date().toISOString()
+    return blocks.map((b) => {
+      const at = b.key.lastIndexOf(':')
+      const g = shown.get(b.key.slice(0, at))!
+      const topic = g.topics[Number(b.key.slice(at + 1))]
+      const [lead, detail] = topic ? splitTopic(topic.text) : [g.goal.title, '']
+      const title = topic?.group ? `${splitTopic(topic.group)[0]}: ${lead}` : lead
+      return {
+        id: crypto.randomUUID(),
+        menu_id: menuOf.get(g.goal.key)!,
+        notebook_id: null,
+        series_id,
+        title: title.length > 120 ? `${title.slice(0, 119)}…` : title,
+        note: topic ? [detail, `Meta: ${g.goal.title}`].filter(Boolean).join('\n').slice(0, 1000) : '',
+        day: b.day,
+        starts: toTime(b.from),
+        ends: toTime(b.to === FULL_DAY ? b.to - 1 : b.to),
+        done: false,
+        created_at,
+      }
+    })
+  }
 
   async function run() {
     setBusy(true)
@@ -137,6 +275,10 @@ export function ImportPlanPage() {
     let madeStudies = 0
     try {
       const toSave: Goal[] = []
+      const menuOf = new Map<string, string>()
+      // Um instante diferente para cada meta mantém a ordem do arquivo.
+      const start = Date.now()
+      const stamp = () => new Date(start + toSave.length).toISOString()
       let color = menus.length
       let onlyId: string | null = null
       for (const { study, menu, goals: picked } of chosen) {
@@ -153,7 +295,12 @@ export function ImportPlanPage() {
           madeStudies++
         }
         onlyId = chosen.length === 1 ? menuId : null
-        for (const g of picked) {
+        for (const { goal: g, known, topics, due } of picked) {
+          menuOf.set(g.key, menuId)
+          if (known) {
+            toSave.push({ ...known, ...progressOf(topics), due: known.due ?? (due || null), created_at: stamp() })
+            continue
+          }
           toSave.push({
             id: crypto.randomUUID(),
             menu_id: menuId,
@@ -161,21 +308,45 @@ export function ImportPlanPage() {
             unit: g.unit,
             target: g.target,
             done: g.done,
-            due: g.due || null,
-            created_at: new Date().toISOString(),
+            due: g.due || due || null,
+            topics,
+            created_at: stamp(),
           })
         }
       }
-      if (toSave.length) await goals.save(...toSave)
-      setReport({ studies: madeStudies, goals: toSave.length, onlyId })
+      // O calendário vem antes: se as metas falharem, ele é desfeito e dá para importar de novo sem repetir horários.
+      const calendar = toSessions(menuOf)
+      if (calendar.length) await sessions.save(...calendar)
+      try {
+        if (toSave.length) await goals.save(...toSave)
+      } catch (failure) {
+        if (calendar.length) await sessions.remove(...calendar.map((x) => x.id)).catch(() => {})
+        throw failure
+      }
+      setReport({ studies: madeStudies, goals: newGoals, filled: filledGoals + plannedGoals, sessions: calendar.map((x) => x.id), onlyId })
       setSource(null)
       setPasted('')
     } catch {
       setError(
         madeStudies
-          ? `Criei ${madeStudies} ${madeStudies === 1 ? 'estudo' : 'estudos'}, mas não consegui salvar todas as metas. Importe o arquivo de novo: o que já existe é reaproveitado e nada fica duplicado.`
+          ? `Criei ${madeStudies} ${madeStudies === 1 ? 'estudo' : 'estudos'}, mas não consegui salvar as metas. Importe o arquivo de novo: o que já existe é reaproveitado e nada fica duplicado.`
           : 'Não foi possível criar. Verifique a conexão e tente de novo.',
       )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Desfaz só os horários criados agora; metas e datas dos tópicos ficam. */
+  async function undoCalendar() {
+    if (!report) return
+    setBusy(true)
+    setError('')
+    try {
+      await sessions.remove(...report.sessions)
+      setReport({ ...report, sessions: [] })
+    } catch {
+      setError('Não foi possível tirar os horários. Verifique a conexão e tente de novo.')
     } finally {
       setBusy(false)
     }
@@ -190,14 +361,32 @@ export function ImportPlanPage() {
         <section className="vazio a-esquerda">
           <Check size={32} />
           <h2>Pronto</h2>
+          {error && (
+            <p className="erro" role="alert">
+              {error}
+            </p>
+          )}
           <p>
-            {report.studies ? `Criei ${report.studies} ${report.studies === 1 ? 'estudo' : 'estudos'} e ` : 'Adicionei '}
-            {report.goals} {report.goals === 1 ? 'meta' : 'metas'}.
+            {(report.studies > 0 || report.goals > 0) &&
+              `${report.studies ? `Criei ${report.studies} ${report.studies === 1 ? 'estudo' : 'estudos'} e ` : 'Adicionei '}${report.goals} ${report.goals === 1 ? 'meta' : 'metas'}. `}
+            {report.filled > 0 && `Atualizei ${report.filled} ${report.filled === 1 ? 'meta que já existia' : 'metas que já existiam'}. `}
+            {report.sessions.length > 0 &&
+              `Coloquei ${report.sessions.length} ${report.sessions.length === 1 ? 'horário' : 'horários'} no calendário.`}
           </p>
           <div className="acoes">
             <Link className="botao principal" to={report.onlyId ? `/m/${report.onlyId}/plano` : '/estudos'}>
               {report.onlyId ? 'Ver as metas' : 'Ver meus estudos'}
             </Link>
+            {report.sessions.length > 0 && (
+              <>
+                <Link className="botao" to="/calendario">
+                  Abrir o calendário
+                </Link>
+                <button type="button" className="botao" disabled={busy} onClick={() => void undoCalendar()}>
+                  Tirar os horários do calendário
+                </button>
+              </>
+            )}
             <button type="button" className="botao" onClick={() => setReport(null)}>
               Importar outro arquivo
             </button>
@@ -251,13 +440,13 @@ export function ImportPlanPage() {
                 <strong>Títulos</strong> (<code>#</code>) viram estudos. Títulos mais fundos viram metas.
               </li>
               <li>
-                <strong>Listas</strong> viram os itens de cada meta. <code>- [x]</code> conta como feito.
+                <strong>Listas</strong> viram os tópicos de cada meta, para marcar um a um. <code>- [x]</code> conta como feito.
               </li>
               <li>
                 <strong>Tabelas</strong>: cada linha conta como um item.
               </li>
               <li>
-                <strong>Datas</strong> como <code>15/03</code>, <code>15/03/2026</code>, <code>2026-03-15</code> ou <code>15 de março</code> viram o prazo.
+                <strong>Datas</strong> como <code>15/03</code>, <code>15/03/2026</code>, <code>2026-03-15</code> ou <code>15 de março</code> viram o prazo da meta e a data do tópico.
               </li>
               <li>Se o arquivo não tiver títulos, tudo entra em um estudo só.</li>
             </ul>
@@ -291,9 +480,12 @@ export function ImportPlanPage() {
           )}
 
           {plan.length > 0 && (
+            <AgendaForm value={agenda} onChange={(change) => setAgenda((v) => ({ ...v, ...change }))} summary={summary} problem={problem} />
+          )}
+
+          {plan.length > 0 && (
             <ul className="importar-estudos">
-              {plan.map((study) => {
-                const menu = existingMenu(study.name)
+              {rows.map(({ study, menu, goals: list }) => {
                 return (
                   <li key={study.key} className={study.include ? '' : 'desligado'}>
                     <div className="importar-linha">
@@ -311,11 +503,13 @@ export function ImportPlanPage() {
                         aria-label="Nome do estudo"
                       />
                     </div>
-                    {menu && <p className="dica importar-aviso">Já existe um estudo com esse nome. As metas novas entram nele.</p>}
+                    {menu && <p className="dica importar-aviso">Já existe um estudo com esse nome. As metas novas entram nele, e as que estão sem tópicos são completadas.</p>}
                     {study.goals.length > 0 && (
                       <ul className="importar-metas">
-                        {study.goals.map((goal) => {
-                          const duplicate = alreadyThere(menu?.id, goal.title)
+                        {list.map(({ goal, known, mode, pinned }) => {
+                          const duplicate = mode === 'repetida'
+                          const result = shown.get(goal.key)
+                          const topics = result?.topics ?? pinned
                           return (
                             <li key={goal.key} className={goal.include && !duplicate ? '' : 'desligado'}>
                               <input
@@ -329,21 +523,29 @@ export function ImportPlanPage() {
                                 className="importar-titulo"
                                 value={goal.title}
                                 maxLength={120}
-                                disabled={duplicate}
+                                disabled={!!known}
                                 onChange={(e) => goalEdit(study.key, goal.key, { title: e.target.value })}
                                 aria-label="Título da meta"
                               />
                               <span className="dica importar-conta">
-                                {duplicate ? 'já existe' : `${goal.done}/${goal.target}${goal.unit ? ` ${goal.unit}` : ''}`}
+                                {duplicate ? 'já existe' : mode === 'completar' ? 'completar tópicos' : mode === 'planejar' ? 'já existe, sem datas' : `${goal.done}/${goal.target}${goal.unit ? ` ${goal.unit}` : ''}`}
                               </span>
-                              <input
-                                type="date"
+                              <DateField
                                 className="importar-prazo"
-                                value={goal.due}
-                                disabled={duplicate}
-                                onChange={(e) => goalEdit(study.key, goal.key, { due: e.target.value })}
-                                aria-label={`Prazo de ${goal.title}`}
+                                value={(known ? known.due : goal.due) || result?.due || ''}
+                                disabled={!!known}
+                                onChange={(due) => goalEdit(study.key, goal.key, { due })}
+                                label={`Prazo de ${goal.title}`}
                               />
+                              {topics.length > 0 && !duplicate && (
+                                <details className="importar-topicos">
+                                  <summary>Ver tópicos e datas ({topics.length})</summary>
+                                  <TopicList
+                                    topics={topics}
+                                    onDay={(index, day) => setPins((map) => ({ ...map, [`${goal.key}:${index}`]: day }))}
+                                  />
+                                </details>
+                              )}
                             </li>
                           )
                         })}
@@ -358,12 +560,15 @@ export function ImportPlanPage() {
           <footer className="importar-rodape">
             <p>
               {newStudies || newGoals
-                ? `Vai criar ${newStudies} ${newStudies === 1 ? 'estudo' : 'estudos'} e ${newGoals} ${newGoals === 1 ? 'meta' : 'metas'}.`
-                : 'Nada novo para criar.'}
+                ? `Vai criar ${newStudies} ${newStudies === 1 ? 'estudo' : 'estudos'} e ${newGoals} ${newGoals === 1 ? 'meta' : 'metas'}. `
+                : nothing && 'Nada novo para criar.'}
+              {filledGoals > 0 && `Vai completar os tópicos de ${filledGoals} ${filledGoals === 1 ? 'meta que já existe' : 'metas que já existem'}. `}
+              {plannedGoals > 0 && `Vai pôr datas em ${plannedGoals} ${plannedGoals === 1 ? 'meta que já existe' : 'metas que já existem'}. `}
+              {blocks.length > 0 && !problem && `Vai colocar ${blocks.length} ${blocks.length === 1 ? 'horário' : 'horários'} no calendário.`}
             </p>
             <div className="acoes">
-              <button type="button" className="botao principal" disabled={busy || (!newStudies && !newGoals)} onClick={() => void run()}>
-                {busy ? 'Criando…' : 'Criar no app'}
+              <button type="button" className="botao principal" disabled={busy || loading || nothing || !!problem} onClick={() => void run()}>
+                {busy ? 'Salvando…' : newStudies || newGoals || nothing ? 'Criar no app' : 'Atualizar metas'}
               </button>
               <button type="button" className="botao" disabled={busy} onClick={() => setSource(null)}>
                 Escolher outro arquivo

@@ -1,5 +1,6 @@
 import { normalizeTools } from './catalog'
 import { supabase } from './supabase'
+import { normalizeTopics, progressOf } from './topics'
 import type { FileItem, Goal, LinkItem, Menu, MindMap, NewsSaved, Notebook, NotePage, StudyLog, StudySession } from './types'
 
 /** Toda leitura e gravação passa por aqui: Supabase ou, na demonstração, este navegador. */
@@ -121,7 +122,11 @@ export const mapsRepo = createRepo<MindMap>({
 
 export const goalsRepo = createRepo<Goal>({
   table: 'goals',
-  columns: 'id, menu_id, title, unit, target, done, due, created_at',
+  columns: 'id, menu_id, title, unit, target, done, due, topics, created_at',
+  parse: (row) => {
+    const topics = normalizeTopics(row.topics)
+    return { ...row, topics, ...(topics.length ? progressOf(topics) : {}) }
+  },
 })
 
 export const notebooksRepo = createRepo<Notebook>({

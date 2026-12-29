@@ -24,7 +24,9 @@ const [GoalsProvider, useGoals] = createCollection<Goal>(
   (a, b) =>
     isDone(a) - isDone(b) ||
     (a.due ?? '9999').localeCompare(b.due ?? '9999') ||
-    Date.parse(a.created_at) - Date.parse(b.created_at),
+    Date.parse(a.created_at) - Date.parse(b.created_at) ||
+    // Metas importadas juntas: "Módulo 2" antes de "Módulo 10".
+    a.title.localeCompare(b.title, 'pt-BR', { numeric: true }),
 )
 
 const [NotebooksProvider, useNotebooks] = createCollection<Notebook>(notebooksRepo, (a, b) =>

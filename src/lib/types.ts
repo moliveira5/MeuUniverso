@@ -49,6 +49,16 @@ export interface MindMap extends StudyItem {
   updated_at: string
 }
 
+/** Um item a estudar dentro de uma meta. */
+export interface GoalTopic {
+  text: string
+  /** Assunto que reúne o tópico com outros; vazio quando não há. */
+  group: string
+  done: boolean
+  /** Dia planejado (AAAA-MM-DD); ausente quando não há. */
+  day?: string
+}
+
 export interface Goal extends StudyItem {
   title: string
   /** O que se conta: tópicos, capítulos, aulas… */
@@ -57,6 +67,8 @@ export interface Goal extends StudyItem {
   done: number
   /** AAAA-MM-DD */
   due: string | null
+  /** Vazio nas metas que só contam uma quantidade. */
+  topics: GoalTopic[]
 }
 
 export interface Notebook extends StudyItem {

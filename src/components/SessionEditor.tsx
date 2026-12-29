@@ -79,8 +79,17 @@ export function SessionEditor({ draft, onClose }: { draft: SessionDraft; onClose
     void run('save', async () => {
       if (existing && !repeat) {
         const shift = daysBetween(existing.day, day)
+        // Nos seguintes, vale só o que mudou: na agenda importada, cada horário tem o seu tópico.
+        const changed = Object.fromEntries(
+          Object.entries(fields).filter(([key, value]) => existing[key as keyof typeof fields] !== value),
+        ) as Partial<typeof fields>
+        if (changed.starts || changed.ends) Object.assign(changed, { starts, ends })
         await save(
-          ...affected.map((s) => ({ ...s, ...fields, day: addDays(s.day, shift), done: s.id === existing.id ? done : s.done })),
+          ...affected.map((s) =>
+            s.id === existing.id
+              ? { ...s, ...fields, day, done }
+              : { ...s, ...changed, day: addDays(s.day, shift) },
+          ),
         )
         return
       }

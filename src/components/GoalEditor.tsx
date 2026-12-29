@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { X } from 'lucide-react'
+import { MAX_TOPICS, MAX_TOPIC_TEXT, progressOf, withDay } from '../lib/topics'
 import type { Goal } from '../lib/types'
 import { useGoals } from '../state/studyData'
+import { DateField } from './DateField'
 import { DeleteZone } from './DeleteZone'
 import { Dialog } from './Dialog'
 import { DialogFooter } from './DialogFooter'
@@ -21,14 +24,30 @@ export function GoalEditor({ goal, menuId, onClose }: Props) {
   const [target, setTarget] = useState(String(goal?.target ?? ''))
   const [done, setDone] = useState(String(goal?.done ?? 0))
   const [unit, setUnit] = useState(goal?.unit ?? 'tópicos')
+  const [topics, setTopics] = useState(goal?.topics ?? [])
+  const [newTopic, setNewTopic] = useState('')
   const [due, setDue] = useState(goal?.due ?? '')
   const [study, setStudy] = useState(goal?.menu_id ?? menuId)
   const { busy, error, setError, run } = useDialogAction(onClose)
 
+  /** Acrescenta o que está digitado; no mesmo assunto do último tópico. */
+  function withTyped() {
+    const text = newTopic.trim()
+    if (!text || topics.length >= MAX_TOPICS) return topics
+    return [...topics, { text, group: topics[topics.length - 1]?.group ?? '', done: false }]
+  }
+
+  function addTopic() {
+    setTopics(withTyped())
+    setNewTopic('')
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault()
-    const total = whole(target)
-    const current = whole(done)
+    const list = withTyped().map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text)
+    const fromList = list.length ? progressOf(list) : null
+    const total = fromList?.target ?? whole(target)
+    const current = fromList?.done ?? whole(done)
     if (!title.trim()) return setError('Dê um nome à meta.')
     if (!(total >= 1 && total <= 9999)) return setError('A quantidade precisa ser um número de 1 a 9999.')
     if (!(current >= 0 && current <= total)) return setError(`O que já foi feito precisa ficar entre 0 e ${total}.`)
@@ -41,6 +60,7 @@ export function GoalEditor({ goal, menuId, onClose }: Props) {
         target: total,
         done: current,
         due: due || null,
+        topics: list,
         created_at: goal?.created_at ?? new Date().toISOString(),
       }),
     )
@@ -61,6 +81,7 @@ export function GoalEditor({ goal, menuId, onClose }: Props) {
               required
             />
           </label>
+          {topics.length === 0 && (
           <div className="campos-lado">
             <label className="campo">
               <span>Já feito</span>
@@ -93,6 +114,54 @@ export function GoalEditor({ goal, menuId, onClose }: Props) {
               ))}
             </datalist>
           </div>
+          )}
+          <fieldset className="campo editar-topicos">
+            <legend>Tópicos{topics.length ? '' : ' (opcional)'}</legend>
+            {topics.length === 0 && <p className="dica">Liste o que estudar e marque um a um. O total passa a ser contado pela lista.</p>}
+            {topics.map((topic, index) => (
+              <div key={index} className="editar-topico">
+                {topic.group && topic.group !== topics[index - 1]?.group && <small>{topic.group}</small>}
+                <input
+                  value={topic.text}
+                  maxLength={MAX_TOPIC_TEXT}
+                  onChange={(e) => setTopics(topics.map((t, i) => (i === index ? { ...t, text: e.target.value } : t)))}
+                  aria-label={`Tópico ${index + 1}`}
+                />
+                <DateField
+                  value={topic.day ?? ''}
+                  onChange={(day) => setTopics(topics.map((t, i) => (i === index ? withDay(t, day) : t)))}
+                  label={`Data do tópico ${index + 1}`}
+                />
+                <button
+                  type="button"
+                  className="botao-icone"
+                  onClick={() => setTopics(topics.filter((_, i) => i !== index))}
+                  aria-label={`Remover o tópico ${index + 1}`}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            ))}
+            {topics.length < MAX_TOPICS && (
+              <div className="editar-topico">
+                <input
+                  value={newTopic}
+                  maxLength={MAX_TOPIC_TEXT}
+                  placeholder="Novo tópico"
+                  aria-label="Novo tópico"
+                  onChange={(e) => setNewTopic(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return
+                    e.preventDefault()
+                    addTopic()
+                  }}
+                />
+                <button type="button" className="botao" onClick={addTopic} disabled={!newTopic.trim()}>
+                  Adicionar
+                </button>
+              </div>
+            )}
+          </fieldset>
           <label className="campo">
             <span>Prazo (opcional)</span>
             <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />

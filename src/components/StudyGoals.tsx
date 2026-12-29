@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Check, Minus, Pencil, Plus, Target } from 'lucide-react'
+import { Check, ChevronDown, Minus, Pencil, Plus, Target } from 'lucide-react'
 import { shortDate, today } from '../lib/date'
+import { progressOf } from '../lib/topics'
 import type { Goal } from '../lib/types'
 import { useGoals } from '../state/studyData'
 import { CollectionStatus } from './CollectionStatus'
 import { GoalEditor } from './GoalEditor'
+import { TopicList } from './TopicList'
 
 function dueText(goal: Goal) {
   if (!goal.due) return ''
@@ -20,17 +22,30 @@ export function StudyGoals({ menuId }: { menuId: string }) {
   // undefined = fechado, null = nova meta
   const [editing, setEditing] = useState<Goal | null | undefined>(undefined)
   const [error, setError] = useState('')
+  // Metas abertas ou fechadas pela pessoa; sem escolha, só a primeira pendente fica aberta.
+  const [opened, setOpened] = useState<Record<string, boolean>>({})
   if (collection.status !== 'ready') return <CollectionStatus of={collection} name="suas metas" />
 
   const goals = collection.items.filter((g) => g.menu_id === menuId)
 
-  async function step(goal: Goal, amount: number) {
+  const current = goals.find((g) => g.topics.length && g.done < g.target)?.id
+
+  async function update(goal: Goal) {
     setError('')
     try {
-      await collection.save({ ...goal, done: Math.min(goal.target, Math.max(0, goal.done + amount)) })
+      await collection.save(goal)
     } catch {
       setError('O progresso não foi salvo. Verifique a conexão e tente de novo.')
     }
+  }
+
+  const step = (goal: Goal, amount: number) =>
+    update({ ...goal, done: Math.min(goal.target, Math.max(0, goal.done + amount)) })
+
+  function toggle(goal: Goal, index: number) {
+    // Continua aberta mesmo ao concluir, para dar para desmarcar.
+    setOpened((map) => ({ ...map, [goal.id]: true }))
+    void update({ ...goal, ...progressOf(goal.topics.map((t, i) => (i === index ? { ...t, done: !t.done } : t))) })
   }
 
   const add = (
@@ -56,8 +71,10 @@ export function StudyGoals({ menuId }: { menuId: string }) {
             {goals.map((goal) => {
               const complete = goal.done >= goal.target
               const due = dueText(goal)
+              const hasTopics = goal.topics.length > 0
+              const open = hasTopics && (opened[goal.id] ?? goal.id === current)
               return (
-                <li key={goal.id} className={complete ? 'concluida' : undefined}>
+                <li key={goal.id} className={`${complete ? 'concluida' : ''} ${hasTopics ? 'com-topicos' : ''}`}>
                   <div className="meta-texto">
                     <strong>{goal.title}</strong>
                     {due && <small className={due.startsWith('Atrasada') ? 'erro' : undefined}>{due}</small>}
@@ -71,6 +88,8 @@ export function StudyGoals({ menuId }: { menuId: string }) {
                   </p>
                   <progress value={goal.done} max={goal.target} aria-label={`Progresso de ${goal.title}`} />
                   <div className="meta-botoes">
+                    {!hasTopics && (
+                      <>
                     <button
                       type="button"
                       className="botao-icone"
@@ -89,10 +108,24 @@ export function StudyGoals({ menuId }: { menuId: string }) {
                     >
                       <Plus size={18} />
                     </button>
+                      </>
+                    )}
                     <button type="button" className="botao-icone" onClick={() => setEditing(goal)} aria-label={`Editar ${goal.title}`}>
                       <Pencil size={18} />
                     </button>
                   </div>
+                  {hasTopics && (
+                    <button
+                      type="button"
+                      className="meta-abrir"
+                      aria-expanded={open}
+                      aria-label={`${open ? 'Ocultar' : 'Ver'} tópicos de ${goal.title}`}
+                      onClick={() => setOpened((map) => ({ ...map, [goal.id]: !open }))}
+                    >
+                      <ChevronDown size={18} aria-hidden="true" /> {open ? 'Ocultar tópicos' : 'Ver tópicos'}
+                    </button>
+                  )}
+                  {open && <TopicList topics={goal.topics} onToggle={(index) => toggle(goal, index)} />}
                 </li>
               )
             })}
@@ -102,7 +135,7 @@ export function StudyGoals({ menuId }: { menuId: string }) {
         <section className="vazio">
           <Target size={40} strokeWidth={1.5} aria-hidden="true" />
           <h2>Nenhuma meta neste estudo</h2>
-          <p>Defina uma quantidade e acompanhe o avanço, como 2/5 tópicos ou 10/30 exercícios.</p>
+          <p>Defina uma quantidade e acompanhe o avanço, como 10/30 exercícios, ou liste os tópicos e marque um a um.</p>
           {add}
         </section>
       )}

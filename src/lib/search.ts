@@ -73,7 +73,7 @@ export function buildIndex({ menus, notebooks, pages, maps, links, files, goals,
     entries.push({ key: `m${m.id}`, kind: 'mapa', title: m.title, body: mapTopics(m.data).join('\n'), menuId: m.menu_id, to: `/m/${m.menu_id}/mapas/${m.id}` })
   }
   for (const g of goals) {
-    entries.push({ key: `g${g.id}`, kind: 'meta', title: g.title, body: g.unit, menuId: g.menu_id, to: `/m/${g.menu_id}/plano` })
+    entries.push({ key: `g${g.id}`, kind: 'meta', title: g.title, body: g.topics.length ? g.topics.map((t) => (t.group ? `${t.group}: ${t.text}` : t.text)).join('\n') : g.unit, menuId: g.menu_id, to: `/m/${g.menu_id}/plano` })
   }
   for (const l of links) {
     entries.push({ key: `l${l.id}`, kind: 'link', title: l.title, body: `${l.note}\n${l.url}`, menuId: l.menu_id, to: `/m/${l.menu_id}/links` })
